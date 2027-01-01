@@ -18,3 +18,9 @@ effectport = ["profiles/*.json"]
 
 [project.optional-dependencies]
 learning = ["tokenizers==0.22.2", "onnxruntime>=1.20", "numpy>=1.26"]
+mcp = ["mcp>=1.20,<2"]
+browser = ["playwright>=1.49,<2"]
+
+[project.scripts]
+effectport = "effectport.tools:cli"
+effectport-mcp = "effectport.tools:server"
