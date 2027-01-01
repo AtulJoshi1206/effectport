@@ -11,4 +11,4 @@ readme = "README.md"
 license = "Apache-2.0"
 
 [tool.setuptools]
-py-modules = ["effectport"]
+packages = ["effectport"]
