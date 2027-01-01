@@ -1,0 +1,43 @@
+"""Compare normalized effects from isolated workflow runs."""
+from dataclasses import dataclass
+from typing import Mapping
+
+Value = str | int | bool
+
+
+@dataclass(frozen=True)
+class Report:
+    changed: tuple[str, ...]
+    unexpected: tuple[str, ...]
+    unknown: tuple[str, ...]
+
+    @property
+    def verdict(self) -> str:
+        if self.changed or self.unexpected:
+            return "mismatch"
+        return "unknown" if self.unknown else "match"
+
+
+def compare(expected: Mapping[str, Value],
+            observed: Mapping[str, Value | None]) -> Report:
+    """Missing evidence is unknown. Extra observations require review."""
+    if not expected:
+        raise ValueError("Specify at least one required effect")
+    for record, allow_unknown in ((expected, False), (observed, True)):
+        for key, value in record.items():
+            if type(key) is not str or not key.strip():
+                raise ValueError("Effect names must be nonempty strings")
+            if value is None and allow_unknown:
+                continue
+            if type(value) not in (str, int, bool):
+                raise ValueError("Use strings, integer units or booleans")
+
+    changed, unknown = [], []
+    for key, target in sorted(expected.items()):
+        actual = observed.get(key)
+        if actual is None:
+            unknown.append(key)
+        elif type(actual) is not type(target) or actual != target:
+            changed.append(key)
+    return Report(tuple(changed), tuple(sorted(observed.keys() - expected.keys())),
+                  tuple(unknown))
