@@ -27,7 +27,7 @@ def learn(workflow, before, after, *, mail_count):
             intents.append(intent)
     if not intents or before.get("status") != "draft" or before.get("deleted") is not None:
         raise ValueError("Need a demonstrated active draft")
-    if not after.get("deleted") or not before.get("items"):
+    if not after.get("deleted") or not before.get("items") or "deleted" not in before:
         raise ValueError("No retained draft and items")
     for key in ("id", "number", "status", "currency", "amount", "items"):
         if key not in before or key not in after or before[key] != after[key]:

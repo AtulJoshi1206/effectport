@@ -13,3 +13,36 @@ class Learning(unittest.TestCase):
         for bad in ({}, dict(after, amount=0), dict(after, items=0)):
             with self.assertRaises(ValueError):
                 learn(workflow, before, bad, mail_count=0)
+
+
+class Transfer(unittest.TestCase):
+    def test_trial(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import json
+        from lab import setup, mark, skill, REFERENCE
+        from effectport.transfer import adapt
+
+        def rank(query, choices):
+            targets = {"invoices":"bills", "invoice items":"bill_items",
+                       "invoice status":"state", "invoice number":"bill_number",
+                       "currency":"currency", "total amount":"amount_due",
+                       "deleted at":"deleted_at"}
+            return sorted(choices, key=lambda col: col != targets[query])
+
+        with TemporaryDirectory() as work:
+            db = Path(work) / "db"
+            out = Path(work) / "result"
+            setup(db)
+            original = db.read_bytes()
+            args = dict(reference=REFERENCE, count=lambda: 0, output=out,
+                        restore=lambda d,i: mark(d,i,None))
+            with self.assertRaises(ValueError):
+                adapt(skill(), db, rank, trial=lambda d,i: None, **args)
+            self.assertFalse(out.exists())
+            with self.assertRaises(ValueError):
+                adapt(skill(), db, rank, trial=mark, limit=1, **args)
+            self.assertFalse(out.exists())
+            self.assertEqual(adapt(skill(), db, rank, trial=mark, **args), 2)
+            self.assertEqual(json.loads(out.read_text())["units"], "cents")
+            self.assertEqual(db.read_bytes(), original)

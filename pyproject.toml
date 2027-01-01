@@ -15,3 +15,6 @@ packages = ["effectport"]
 
 [tool.setuptools.package-data]
 effectport = ["profiles/*.json"]
+
+[project.optional-dependencies]
+learning = ["tokenizers==0.22.2", "onnxruntime>=1.20", "numpy>=1.26"]
