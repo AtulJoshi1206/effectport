@@ -8,6 +8,8 @@
 | Can the app restore it? | Restored through the app service | No retained draft in the tested tables |
 | Expected a recoverable deletion | **Match** | **Mismatch** |
 
+Neither app is wrong. They are designed differently.
+
 This checks the application database. Backups and external recovery systems are outside the test.
 
 **Even saving has a hidden difference.** Both apps created a $100 USD draft with one item. Invoice Machine assigned a number immediately. Invoice App left it blank. Checking row counts alone missed this.
@@ -68,7 +70,7 @@ Pass an existing SQLite file and a zero-argument function that commits before re
 
 - Export a contract with `goal.to_dict()` and restore it with `Action(**data)`.
 - Each table gets `.added` and `.removed` counts. Updates appear as removal plus addition. Table creation and deletion also produce `.created` and `.dropped` flags.
-- Aliases are explicit. Unmapped tables keep their names and collisions raise an error. Use `ignore={"audit_log"}` only for reviewed noise. Ignored tables are invisible.
+- Aliases are explicit. Unmapped tables keep their names and collisions raise an error. Use `ignore={"audit_log"}` only for reviewed noise. Changes in ignored tables aren't checked, but the table names are listed.
 - Extra integer zeros on row counts represent no change. Other extra values including False and ordinary zeros remain unexpected. Extra None values are unknown.
 
 Pass the observation directly to `goal.check` or through `normalize` to retain the excluded table names in `report.ignored`. Converting it to a plain dictionary loses this metadata.
