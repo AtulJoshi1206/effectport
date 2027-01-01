@@ -1,0 +1,31 @@
+{
+  "tables": {
+    "invoices": "invoice",
+    "invoice_items": "item"
+  },
+  "key": "id",
+  "fields": {
+    "status": "status",
+    "number": "invoice_number",
+    "currency": "currency_code",
+    "amount": "total",
+    "deleted": "deleted_at"
+  },
+  "units": "major",
+  "ignore": [
+    "invoice_events"
+  ],
+  "actions": {
+    "save draft": {
+      "invoice.added": 1,
+      "item.added": 1
+    },
+    "delete draft": {
+      "invoice.removed": 1,
+      "invoice.added": 1,
+      "retained": true,
+      "trashed": true,
+      "smtp.added": 0
+    }
+  }
+}

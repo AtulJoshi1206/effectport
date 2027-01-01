@@ -119,3 +119,20 @@ class ObservationTests(unittest.TestCase):
         self.run_sql("INSERT INTO docs SELECT * FROM docs")
         with self.assertRaises(ValueError):
             read_fields(self.db, "docs", fields, key="id", identity=1)
+
+    def test_delayed_commit_without_mail_counter(self):
+        from effectport import observe_with_mail
+        from threading import Timer
+        job = Timer(.02, self.run_sql, ["INSERT INTO log VALUES (1)"])
+        changes = observe_with_mail(self.db, job.start, wait_seconds=.3)
+        job.join()
+        self.assertEqual(changes["log.added"], 1)
+        self.assertIsNone(changes["smtp.added"])
+
+    def test_guard_before_delete(self):
+        from effectport import App
+        self.run_sql("CREATE TABLE invoices(id,status,total,currency,number);"
+                     "INSERT INTO invoices VALUES(1,'paid',100,'USD','x')")
+        app = App(self.db, "node")
+        with self.assertRaises(ValueError):
+            app.check("delete draft", lambda: self.fail("must not execute"))
