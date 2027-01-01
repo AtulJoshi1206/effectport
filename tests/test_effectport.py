@@ -33,3 +33,12 @@ class CompareTests(unittest.TestCase):
         for contract in ({}, {"": 0}, {"mail": None}, {"cost": 1.5}):
             with self.assertRaises(ValueError):
                 compare(contract, {})
+
+    def test_extra_evidence(self):
+        result = compare({"a": 1}, {"z": None, "mail.added": 0, "b": None})
+        self.assertEqual(result.unknown, ("a", "b", "z"))
+        self.assertEqual(result.verdict, "unknown")
+
+    def test_zero_only_ignored_for_row_counts(self):
+        result = compare({"a": 1}, {"a": 1, "fee": 0, "x.added": False, "y.removed": 0})
+        self.assertEqual(result.unexpected, ("fee", "x.added"))

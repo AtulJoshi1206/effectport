@@ -39,5 +39,13 @@ def compare(expected: Mapping[str, Value],
             unknown.append(key)
         elif type(actual) is not type(target) or actual != target:
             changed.append(key)
-    return Report(tuple(changed), tuple(sorted(observed.keys() - expected.keys())),
-                  tuple(unknown))
+    unexpected = []
+    for key in observed.keys() - expected.keys():
+        value = observed[key]
+        if value is None:
+            unknown.append(key)
+        elif type(value) is int and value == 0 and key.endswith((".added", ".removed")):
+            continue  # Only these reserved counts mean no change.
+        else:
+            unexpected.append(key)
+    return Report(tuple(changed), tuple(sorted(unexpected)), tuple(sorted(unknown)))
