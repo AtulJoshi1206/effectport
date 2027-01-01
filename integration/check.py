@@ -146,7 +146,7 @@ controller = Controller(sink, hostname=host, port=port)
 controller.start()
 try:
     with TemporaryDirectory() as folder:
-        check_ink(Path(folder), lambda: sink.messages)
+        check_ink(Path(folder))
         run(Path(folder))
 finally:
     controller.stop()

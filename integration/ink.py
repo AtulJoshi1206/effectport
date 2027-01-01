@@ -16,21 +16,25 @@ def run(db, mode, identity=""):
     return output.splitlines()[-1] if output else None
 
 
-def check_ink(folder, count):
+def check_ink(folder):
     db = Path(folder) / "test.db"
     client = run(db, "init")
-    app = App(db, "ink", count=count)
+    # Inkvoice's mail settings do not reach our sink. Nothing measures its mail,
+    # so there is no counter and mail evidence must stay unknown.
+    app = App(db, "ink", count=None)
     saved = app.check("save draft", lambda: run(db, "draft", client))
-    print("ink save", saved)
+    print("ink save", saved.verdict, saved)
     [identity] = app.ids()
     original = app.values(identity)
     print(original)
     deleted = app.check("delete draft", lambda: run(db, "delete", identity))
-    print("ink delete", deleted)
-    if (saved.verdict != "match" or deleted.verdict != "match"
-            or original["amount"] != 10000 or original["currency"] != "USD"
+    print("ink delete", deleted.verdict, deleted)
+    for report in (saved, deleted):
+        if report.verdict != "unknown" or report.unknown != ("smtp.added",):
+            raise AssertionError(report)
+    if (original["amount"] != 10000 or original["currency"] != "USD"
             or not original["number"].startswith("DRAFT-")):
-        raise AssertionError("Unexpected Inkvoice effects")
+        raise AssertionError("Unexpected Inkvoice fields")
     run(db, "restore", identity)
     if app.values(identity) != original:
         raise AssertionError("Restore failed")

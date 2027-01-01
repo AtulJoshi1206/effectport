@@ -33,6 +33,6 @@ Invoice Machine stores totals in dollars. Invoice App uses cents and falls back 
 
 ## Third app
 
-Install Bun 1.3.14 alongside Node. The runner also fetches [Inkvoice](https://github.com/pigontech/inkvoice/tree/7cd15cba3eb936bbd53ac415bd3eb7f4f2bf4a12). Its adapter calls upstream create, delete and restore services. The profile excludes activity logs and SQLite search index tables. The runner checks a USD 100 draft, its provisional DRAFT- number, soft deletion and restoration. Inkvoice's mail settings do not route to our SMTP sink. A zero only describes the local sink. The send and disabled-counter scenarios cover the other two apps.
+Install Bun 1.3.14 alongside Node. The runner also fetches [Inkvoice](https://github.com/pigontech/inkvoice/tree/7cd15cba3eb936bbd53ac415bd3eb7f4f2bf4a12). Its adapter calls upstream create, delete and restore services. The profile excludes activity logs and SQLite search index tables. The runner checks a USD 100 draft, its provisional DRAFT- number, soft deletion and restoration. Inkvoice's mail settings do not route to our SMTP sink, so no counter is supplied. Its save and delete checks must both report `unknown`, with `smtp.added` as the only missing evidence and no changed or unexpected effects. The send and disabled-counter scenarios cover the other two apps.
 
 The two final reads are sequential and do not form a single atomic snapshot.
