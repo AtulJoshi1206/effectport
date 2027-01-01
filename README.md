@@ -25,6 +25,18 @@ Both miniature apps write to temporary SQLite files. App A saves a row in `invoi
 
 **Try it yourself.** Remove the `INSERT INTO outgoing_mail` line from [demo.py](demo.py) and rerun it. App B should match. No email leaves your machine.
 
+## Test two real invoice applications
+
+Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](integration/README.md). The harness uses Invoice App and Invoice Machine with temporary SQLite databases and a local SMTP sink.
+
+| Action | Expected result in both apps |
+| --- | --- |
+| Create an invoice with one item | Match |
+| Create it and also send a message | Mismatch on `smtp.added` |
+| Create it with mail observation disabled | Unknown |
+
+Use `observe_with_mail(db, save, count=read_message_count)` to include an isolated sink's cumulative message count. The database-only `observe` function has no visibility into SMTP. A person must review the evidence and approve any live execution.
+
 ## Observe an isolated test action
 
 ```python

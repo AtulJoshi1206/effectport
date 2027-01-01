@@ -1,0 +1,3 @@
+include demo.py CONTRIBUTING.md
+recursive-include docs *.dot *.png
+recursive-include integration *.py *.sh *.ts *.txt *.md
