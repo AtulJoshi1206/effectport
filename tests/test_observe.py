@@ -81,3 +81,13 @@ class ObservationTests(unittest.TestCase):
             raise ConnectionError()
 
         self.assertIsNone(observe_with_mail(self.db, lambda: None, count=offline)["smtp.added"])
+
+    def test_different_schemas_share_one_effect(self):
+        from effectport import normalize, observe
+
+        for table in ("bills", "invoices"):
+            with self.subTest(table=table):
+                self.run_sql(f"CREATE TABLE {table}(id)")
+                raw = observe(self.db, lambda: self.run_sql(f"INSERT INTO {table} VALUES (1)"))
+                result = normalize(raw, {table: "invoice"})
+                self.assertEqual(result["invoice.added"], 1)
