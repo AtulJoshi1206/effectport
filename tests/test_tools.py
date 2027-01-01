@@ -40,3 +40,13 @@ class Interfaces(unittest.TestCase):
         target.inner_text.return_value = "Draft"
         for expected in ["Draft", None, None]:
             self.assertEqual(browser(page, {"status":"#s"})["status"], expected)
+
+    def test_embedding_cache(self):
+        from effectport.models import embedding_ranker
+        model = Mock(side_effect=lambda s: (1,0) if s=="status" else (0,1))
+        rank = embedding_ranker(model)
+        for _ in range(4):
+            self.assertEqual(rank("status", ["cost","status"]), ["status","cost"])
+        self.assertEqual(model.call_count, 2)
+        with self.assertRaises(ValueError):
+            embedding_ranker(lambda s:[0])("name",["a"])

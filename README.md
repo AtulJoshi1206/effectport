@@ -137,3 +137,5 @@ Snapshots scan and hold all included rows in memory. Use small isolated database
 See [Contributing](CONTRIBUTING.md) for starter tasks. Licensed under [Apache 2.0](LICENSE).
 
 See the [experimental transfer lab](docs/transfer.md) for a limited SQLite adaptation example.
+
+[Developer preview](docs/developers.md) covers the CLI, MCP, interface evidence and model adapters.
