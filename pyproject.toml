@@ -10,6 +10,12 @@ requires-python = ">=3.10"
 readme = "README.md"
 license = "Apache-2.0"
 
+[project.urls]
+Homepage = "https://github.com/AtulJoshi1206/effectport"
+Documentation = "https://github.com/AtulJoshi1206/effectport#readme"
+Issues = "https://github.com/AtulJoshi1206/effectport/issues"
+Releases = "https://pypi.org/project/effectport/#history"
+
 [tool.setuptools]
 packages = ["effectport"]
 

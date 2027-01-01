@@ -14,7 +14,7 @@ This checks the application database. Backups and external recovery systems are 
 
 **Even saving has a hidden difference.** Both apps created a $100 USD draft with one item. Invoice Machine assigned a number immediately. Invoice App left it blank. Checking row counts alone missed this.
 
-Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](integration/README.md). The command runs the upstream applications on temporary data. See the [test code](integration/check.py).
+Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](https://github.com/AtulJoshi1206/effectport/blob/main/integration/README.md). The command runs the upstream applications on temporary data. See the [test code](https://github.com/AtulJoshi1206/effectport/blob/main/integration/check.py).
 
 ## Check a disposable draft with one call
 
@@ -32,7 +32,7 @@ For `delete draft`, a match means the row is still there, its deletion marker is
 
 For `save draft`, a match also needs the one new row to have the status `draft`. An invoice that was finalised on save is a mismatch on `status`.
 
-The bundled [profiles](effectport/profiles) are `machine` (Invoice Machine), `node` (Invoice App), and `ink` (Inkvoice). A bare name such as `"ink"` always loads a bundled profile. To use your own, pass a path such as `"./billing.json"`. Profiles map tables and columns, specify major units or cents for two-decimal currencies, list ignored tables and define expected changes. Use `app.values(id)` to read fields, including amounts in cents. The benchmark also checks Inkvoice's placeholder number, delete and restore. Nothing measures Inkvoice's email there, so its verdicts are unknown rather than a match.
+The bundled [profiles](https://github.com/AtulJoshi1206/effectport/tree/main/effectport/profiles) are `machine` (Invoice Machine), `node` (Invoice App), and `ink` (Inkvoice). A bare name such as `"ink"` always loads a bundled profile. To use your own, pass a path such as `"./billing.json"`. Profiles map tables and columns, specify major units or cents for two-decimal currencies, list ignored tables and define expected changes. Use `app.values(id)` to read fields, including amounts in cents. The benchmark also checks Inkvoice's placeholder number, delete and restore. Nothing measures Inkvoice's email there, so its verdicts are unknown rather than a match.
 
 ## Quick local example
 
@@ -40,11 +40,11 @@ The smaller example below simulates an extra email in a local outbox. Neither re
 
 EffectPort snapshots a SQLite database before and after a test action and compares the changes with your expectations. It flags unexpected changes and missing evidence separately.
 
-![One invoice matches. A queued email makes it a mismatch. Missing invoice evidence is unknown.](docs/invoice.png)
+![One invoice matches. A queued email makes it a mismatch. Missing invoice evidence is unknown.](https://raw.githubusercontent.com/AtulJoshi1206/effectport/main/docs/invoice.png)
 
 ### Run the demo
 
-Download and unzip the project or clone the repository. In the folder containing [demo.py](demo.py), run this with Python 3.10 or newer. No installation, API keys or internet connection required.
+Download and unzip the project or clone the repository. In the folder containing [demo.py](https://github.com/AtulJoshi1206/effectport/blob/main/demo.py), run this with Python 3.10 or newer. No installation, API keys or internet connection required.
 
 ```sh
 python demo.py
@@ -59,11 +59,11 @@ Missing invoice evidence: UNKNOWN
 
 Both miniature apps write to temporary SQLite files. App A saves a row in `invoices`. App B saves one in `bills` and queues a notification in `outgoing_mail`. The goal mentions only invoices. EffectPort discovers the second write by scanning the database. The last line illustrates missing evidence separately.
 
-**Try it yourself.** Remove the `INSERT INTO outgoing_mail` line from [demo.py](demo.py) and rerun it. App B should match. No email leaves your machine.
+**Try it yourself.** Remove the `INSERT INTO outgoing_mail` line from [demo.py](https://github.com/AtulJoshi1206/effectport/blob/main/demo.py) and rerun it. App B should match. No email leaves your machine.
 
 ## Test two real invoice applications
 
-Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](integration/README.md). The harness uses Invoice App and Invoice Machine with temporary SQLite databases and a local SMTP sink.
+Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](https://github.com/AtulJoshi1206/effectport/blob/main/integration/README.md). The harness uses Invoice App and Invoice Machine with temporary SQLite databases and a local SMTP sink.
 
 | Action | Expected result in both apps |
 | --- | --- |
@@ -138,4 +138,4 @@ Snapshots scan and hold all included rows in memory. Use small isolated database
 2. Test a third, unfamiliar app. Include duplicate invoices, different tax rules and delayed notifications.
 3. Compare transfer against starting from scratch on identical tasks. Publish wrong approvals, unnecessary blocks, unknowns, task success, time and total model cost including setup.
 
-See [Contributing](CONTRIBUTING.md) for starter tasks. Licensed under [Apache 2.0](LICENSE).
+See [Contributing](https://github.com/AtulJoshi1206/effectport/blob/main/CONTRIBUTING.md) for starter tasks. Licensed under [Apache 2.0](https://github.com/AtulJoshi1206/effectport/blob/main/LICENSE).
