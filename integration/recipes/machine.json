@@ -1,0 +1,17 @@
+{
+  "name": "Invoice Machine",
+  "prepare": [
+    [".venv/bin/python", "-c", "from invoice_machine.config import prepare_runtime; from invoice_machine.runtime_schema import run_alembic_migrations; prepare_runtime(); run_alembic_migrations()"]
+  ],
+  "command": [".venv/bin/python", "-m", "uvicorn", "invoice_machine.main:app", "--host", "127.0.0.1", "--port", "{port}", "--no-access-log"],
+  "env": {
+    "PYTHONPATH": ".",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "DATA_DIR": "{data}",
+    "DATABASE_URL": "sqlite+aiosqlite:///{data}/app.db",
+    "APP_BASE_URL": "{origin}",
+    "TRUST_PROXY_HEADERS": "true"
+  },
+  "database": "app.db",
+  "ready": "/health"
+}
