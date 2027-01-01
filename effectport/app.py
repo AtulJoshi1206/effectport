@@ -30,6 +30,8 @@ class App:
             raise ValueError("Invalid units or table mappings")
         if len(self.tables) != 2 or set(self.ignore).intersection(self.tables):
             raise ValueError("Ambiguous or ignored required table")
+        if "save draft" in self.goals and "status" not in self.goals["save draft"].expected:
+            raise ValueError("State the expected status for save draft")
         self.table = next(k for k, v in self.tables.items() if v == "invoice")
         self.count = count
         self.wait_seconds = wait_seconds
@@ -58,16 +60,22 @@ class App:
                                 wait_seconds=self.wait_seconds, ignore=self.ignore)
         return normalize(raw, self.tables)
 
-    def check(self, name, action):
-        goal = self.goals[name]
+    def evidence(self, name, action):
+        """Run the action once and return its effects, plus what was read from the row."""
+        if name not in self.goals:
+            raise KeyError(name)
+        ids = self.ids()
         if name == "delete draft":
-            ids = self.ids()
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
             before = self._row(ids[0])
             if before.get("status") != "draft" or before.get("deleted") is not None:
                 raise ValueError("Expected an active draft")
         effects = self.observe(action)
+        if name == "save draft":
+            # Only one new record can be read without guessing which one was saved.
+            added = set(self.ids()).difference(ids)
+            effects["status"] = self._row(added.pop()).get("status") if len(added) == 1 else None
         if name == "delete draft":
             retained = self.ids() == ids
             after = self._row(ids[0]) if retained else {}
@@ -83,4 +91,7 @@ class App:
                 if retained and field != "deleted" and (
                         (type(after[field]), after[field]) != (type(before[field]), before[field])):
                     effects[field + ".changed"] = True
-        return goal.check(effects)
+        return effects
+
+    def check(self, name, action):
+        return self.goals[name].check(self.evidence(name, action))

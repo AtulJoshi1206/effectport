@@ -14,8 +14,8 @@ The script runs unit tests, checks out three fixed revisions and installs Effect
 | --- | --- | --- | --- |
 | delete draft | match | mismatch | Expect a retained draft and one item. Verify restoration in Invoice Machine |
 | numbered draft | match | mismatch | Require a number, draft status, 10000 cents and USD |
-| draft | match | match | One invoice and one item, zero messages |
-| send | mismatch | mismatch | One captured message absent from the goal |
+| draft | match | match | One invoice with status draft, one item, zero messages |
+| send | mismatch | mismatch | One captured message absent from the goal. Invoice App also finalises the invoice, a mismatch on status |
 | off | unknown | unknown | Draft with no SMTP counter supplied |
 
 [Invoice Machine](https://github.com/davidtorcivia/invoice-machine/tree/abc8b466fdb9e56a7dba1075ee292fc34365a410) runs its invoice service and, in the send case, its plain-message service with the invoice ID. [Invoice App](https://github.com/JlordS32/invoice-app/tree/78d728cd8cc6a20cbc00505e2230729c1ac9f189) runs its HTTP routes via Supertest and sends without a PDF. The harness deliberately adds a send step. Neither app was found to email automatically on draft save.
