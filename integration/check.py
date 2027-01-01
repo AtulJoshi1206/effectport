@@ -75,11 +75,18 @@ def deletion(app, name, identity):
         else:
             node(app.db, "delete", identity)
 
+    experiment = name == "machine" and os.getenv("EFFECTPORT_MODEL")
+    if experiment:
+        from transfer_trial import record, transfer
+        before, start = record(app, identity), sink.messages
     report = app.check("delete draft", execute)
     print(name, "delete", report.verdict, report, flush=True)
     if name == "machine":
         if report.verdict != "match":
             raise AssertionError(report)
+        if experiment:
+            transfer(app.db.parent, before, record(app, identity), sink.messages - start,
+                     lambda: sink.messages)
         asyncio.run(machine(app.db, "restore", identity))
         if app.ids() != [identity] or app.values(identity)["deleted"] is not None:
             raise AssertionError("Restore failed")
