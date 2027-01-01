@@ -6,12 +6,14 @@ From the repository root run
 bash integration/run.sh
 ```
 
-Use an isolated Linux development container with Python 3.12, uv, Git, Node 24, npm, native build tools and the libraries for WeasyPrint (Pango). The hostname must resolve to a private non-loopback IPv4 address on the container. Allow package downloads and GitHub access. The script installs and executes third-party code in a temporary directory. Run without production secrets. The first install can take several minutes.
+Use an isolated Linux development container with Python 3.12, uv, Git, Node 24, npm, native build tools and the libraries for WeasyPrint (Pango). Set EFFECTPORT_BIND to the private local IPv4 address or ensure the hostname resolves to a private non-loopback IPv4 address on the container. Allow package downloads and GitHub access. The script installs and executes third-party code in a temporary directory. Run without production secrets. The first install can take several minutes.
 
 The script runs unit tests, checks out two fixed revisions and installs EffectPort in a fresh environment. Each case starts with a new SQLite database. A temporary aiosmtpd server binds to the machine's private address on a random port. It accepts DATA only from the same address, counts messages and discards them without relaying. Use a dedicated network namespace. Invoice Machine refuses loopback SMTP.
 
 | Workflow | Invoice Machine | Invoice App | Required evidence |
 | --- | --- | --- | --- |
+| delete draft | match | mismatch | Expect a retained draft and one item. Verify restoration in Invoice Machine |
+| numbered draft | match | mismatch | Require a number, draft status, 10000 cents and USD |
 | draft | match | match | One invoice and one item, zero messages |
 | send | mismatch | mismatch | One captured message absent from the goal |
 | off | unknown | unknown | Draft with no SMTP counter supplied |
@@ -22,4 +24,9 @@ Both schemas use invoices and invoice_items. We normalize them to invoice and it
 
 The script prints elapsed seconds including action execution and observation, excluding setup. Node timings include process startup. Compare verdicts, not relative app speeds. A wrong verdict or missing expected evidence exits with failure.
 
-The counter measures acceptance within the synchronous observation window. It cannot establish recipient identity, detect late messages, or monitor other transports. Use an independent sink per concurrent run. A disabled counter reports unknown even when no messages were expected.
+The counter measures acceptance within a window ending 500 ms after the database snapshot. It cannot establish recipient identity, detect late messages, or monitor other transports. Use an independent sink per concurrent run. A disabled counter reports unknown even when no messages were expected.
+
+
+The delete test reuses the newly created draft in each disposable database. Invoice Machine marks the row deleted, which appears in the multiset diff as a removal and an addition. We also inspect the deletion timestamp and call restore. Invoice App removes both records. No production records are involved.
+
+Invoice Machine stores totals in dollars. Invoice App uses cents and falls back to the business currency on drafts, so we read its effective currency from the create response. The benchmark compares number assignment rather than requiring identical sequence numbers across apps. The mail-disabled case uses a separate row-count contract to isolate unknown mail evidence.
