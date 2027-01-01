@@ -62,3 +62,22 @@ class ObservationTests(unittest.TestCase):
         from effectport import normalize
         with self.assertRaises(ValueError):
             normalize({"a.added": 1, "b.added": 0}, {"a": "b"})
+
+    def test_mail_capture(self):
+        from effectport import Action, observe_with_mail
+        goal = Action("save", {"log.added": 1})
+        for counts, verdict in [(None, "unknown"), ([1, 1], "match"),
+                                ([2, 3], "mismatch"), ([3, 0], "unknown")]:
+            reader = iter(counts).__next__ if counts else None
+            result = observe_with_mail(
+                self.db, lambda: self.run_sql("INSERT INTO log VALUES (1)"), count=reader
+            )
+            self.assertEqual(goal.check(result).verdict, verdict)
+
+    def test_unreachable_sink(self):
+        from effectport import observe_with_mail
+
+        def offline():
+            raise ConnectionError()
+
+        self.assertIsNone(observe_with_mail(self.db, lambda: None, count=offline)["smtp.added"])

@@ -3,3 +3,4 @@ from .core import Action, Report, compare
 from .observe import snapshot
 from .observe import diff, observe
 from .observe import normalize
+from .mail import observe_with_mail
