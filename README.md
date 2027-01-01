@@ -2,9 +2,9 @@
 
 **Does “Save” do the same thing in both apps?** An agent moves an invoice workflow to a new app. Both apps save the draft, but the second also queues an email to the customer.
 
-EffectPort compares the outcomes you expect with what you observed in a test run. It flags unexpected changes and missing evidence separately.
+EffectPort snapshots a SQLite database before and after a test action and compares the changes with your expectations. It flags unexpected changes and missing evidence separately.
 
-![Three simulated saves create one draft each. Zero emails matches, one email differs, and a missing mail log leaves the result unknown.](docs/invoice.png)
+![One invoice matches. A queued email makes it a mismatch. Missing invoice evidence is unknown.](docs/invoice.png)
 
 ## Run the demo
 
@@ -15,14 +15,33 @@ python demo.py
 ```
 
 ```text
-Goal: Save one draft without queuing an email.
-
-App A  MATCH      drafts = 1, emails queued = 0
-App B  MISMATCH   drafts = 1, emails queued = 1
-App C  UNKNOWN    drafts = 1, mail log missing
+Goal: Add one invoice with no other row changes.
+AppA MATCH ()
+AppB MISMATCH ('outgoing_mail.added',)
+Missing invoice evidence: UNKNOWN
 ```
 
-**Try it yourself.** In [demo.py](demo.py), change App B’s `"notify": True` to `"notify": False` and run it again. App B should now match. App C still needs a working mail log. The demo uses an in-memory outbox and sends nothing.
+Both miniature apps write to temporary SQLite files. App A saves a row in `invoices`. App B saves one in `bills` and queues a notification in `outgoing_mail`. The goal mentions only invoices. EffectPort discovers the second write by scanning the database. The last line illustrates missing evidence separately.
+
+**Try it yourself.** Remove the `INSERT INTO outgoing_mail` line from [demo.py](demo.py) and rerun it. App B should match. No email leaves your machine.
+
+## Observe an isolated test action
+
+```python
+from effectport import Action, normalize, observe
+
+def check_save(db, save):
+    goal = Action("save", {"invoice.added": 1})
+    changes = observe(db, save)
+    return goal.check(normalize(changes, {"bills": "invoice"}))
+```
+
+Pass an existing SQLite file and a zero-argument function that commits before returning. The callback executes once with its normal permissions. **Use a disposable database and disable external delivery first.** EffectPort provides no sandbox or rollback. Exceptions propagate.
+
+- Export a contract with `goal.to_dict()` and restore it with `Action(**data)`.
+- Each table gets `.added` and `.removed` counts. Updates appear as removal plus addition. Table creation and deletion also produce `.created` and `.dropped` flags.
+- Aliases are explicit. Unmapped tables keep their names and collisions raise an error. Use `ignore={"audit_log"}` only for reviewed noise. Ignored tables are invisible.
+- Extra integer zeros on row counts represent no change. Other extra values including False and ordinary zeros remain unexpected. Extra None values are unknown.
 
 ## Check your own workflow
 
@@ -48,11 +67,11 @@ A known mismatch takes priority over missing evidence. Both appear in the report
 
 ## Scope and safety
 
-This prototype compares supplied records. It cannot inspect apps, stop delivery or automatically transfer workflows. Test in isolated environments with synthetic accounts and outbound traffic disabled. A match alone cannot establish that a live action is safe.
+Snapshots scan and hold all included rows in memory. Use small isolated databases without concurrent writers. Net counts cannot verify amounts, draft status, transient writes, delayed jobs or direct network calls. A match alone cannot establish that a live action is safe.
 
 ## Research roadmap
 
-1. Build two isolated invoice fixtures with different schemas and a local mail sink. Normalize their database changes and queued messages.
+1. Add value checks for invoice amount, currency and status.
 2. Test a third, unfamiliar app. Include duplicate invoices, different tax rules and delayed notifications.
 3. Compare transfer against starting from scratch on identical tasks. Publish wrong approvals, unnecessary blocks, unknowns, task success, time and total model cost including setup.
 
