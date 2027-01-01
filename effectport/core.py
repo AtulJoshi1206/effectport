@@ -39,5 +39,34 @@ def compare(expected: Mapping[str, Value],
             unknown.append(key)
         elif type(actual) is not type(target) or actual != target:
             changed.append(key)
-    return Report(tuple(changed), tuple(sorted(observed.keys() - expected.keys())),
-                  tuple(unknown))
+    unexpected = []
+    for key in observed.keys() - expected.keys():
+        value = observed[key]
+        if value is None:
+            unknown.append(key)
+        elif type(value) is int and value == 0 and key.endswith((".added", ".removed")):
+            continue  # Only these reserved counts mean no change.
+        else:
+            unexpected.append(key)
+    return Report(tuple(changed), tuple(sorted(unexpected)), tuple(sorted(unknown)))
+
+
+@dataclass(frozen=True)
+class Action:
+    """A portable action name and its required effects, independent of the UI."""
+    name: str
+    expected: Mapping[str, Value]
+
+    def __post_init__(self):
+        from types import MappingProxyType
+
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("Specify an action name")
+        compare(self.expected, {})
+        object.__setattr__(self, "expected", MappingProxyType(dict(self.expected)))
+
+    def check(self, observed: Mapping[str, Value | None]) -> Report:
+        return compare(self.expected, observed)
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "expected": dict(self.expected)}

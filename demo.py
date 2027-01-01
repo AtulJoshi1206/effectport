@@ -1,32 +1,53 @@
-"""Simulate saving a draft with an in-memory outbox. No external calls."""
-from effectport import compare
+"""Two minimal SQLite billing apps. All data stays in a temporary folder."""
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-EXPECTED = {"drafts_created": 1, "emails_queued": 0}
+from effectport import Action, normalize, observe
 
 
-def simulate_save(*, notify=False, log_available=True):
-    drafts, outbox = [], []
-    drafts.append("INV-001")
-    if notify:
-        outbox.append("Draft created")
-    return {
-        "drafts_created": len(drafts),
-        "emails_queued": len(outbox) if log_available else None,
-    }
+def execute(db, sql):
+    with closing(sqlite3.connect(db)) as con:
+        con.executescript(sql)
+
+
+class AppA:
+    schema = "CREATE TABLE invoices(id INTEGER, status TEXT)"
+    aliases = {"invoices": "invoice"}
+
+    @staticmethod
+    def save(db):
+        execute(db, "INSERT INTO invoices VALUES (1, 'draft')")
+
+
+class AppB:
+    schema = """
+        CREATE TABLE bills(reference TEXT, draft INTEGER);
+        CREATE TABLE outgoing_mail(bill TEXT);
+    """
+    aliases = {"bills": "invoice"}
+
+    @staticmethod
+    def save(db):
+        execute(db, """
+            INSERT INTO bills VALUES ('INV-1', 1);
+            INSERT INTO outgoing_mail VALUES ('INV-1');
+        """)
 
 
 def main():
-    print("Goal: Save one draft without queuing an email.\n")
-    for name, options in [
-        ("App A", {}),
-        ("App B", {"notify": True}),
-        ("App C", {"log_available": False}),
-    ]:
-        observed = simulate_save(**options)
-        report = compare(EXPECTED, observed)
-        count = observed["emails_queued"]
-        mail = "mail log missing" if count is None else f"emails queued = {count}"
-        print(f"{name}  {report.verdict.upper():<9}  drafts = {observed['drafts_created']}, {mail}")
+    goal = Action("save", {"invoice.added": 1})
+    print("Goal: Add one invoice with no other row changes.")
+    with TemporaryDirectory() as folder:
+        for app in (AppA, AppB):
+            db = Path(folder) / app.__name__
+            execute(db, app.schema)
+            raw = observe(db, lambda: app.save(db))
+            effects = normalize(raw, app.aliases)
+            report = goal.check(effects)
+            print(app.__name__, report.verdict.upper(), report.unexpected)
+        print("Missing invoice evidence:", goal.check({}).verdict.upper())
 
 
 if __name__ == "__main__":

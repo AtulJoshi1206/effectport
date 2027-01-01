@@ -2,9 +2,9 @@ digraph {
  graph [bgcolor="#101b30",pad=0.35,nodesep=0.22,ranksep=0.5]
  node [shape=box,style="filled,rounded",fontname="DejaVu Sans",fontsize=15,margin="0.22,0.16",penwidth=0,fontcolor="#101b30"]
  edge [color="#91a4c5",arrowsize=0.7,penwidth=1.6]
- goal [label="Save one draft  /  Queue no email",fillcolor="#f0f5ff",fontname="DejaVu Sans Bold"]
- a [label="MATCH\n1 draft · 0 emails",fillcolor="#81e6cf"]
- b [label="MISMATCH\n1 draft · 1 email",fillcolor="#ffaca0"]
- c [label="UNKNOWN\n1 draft · mail log missing",fillcolor="#ffdc8e"]
+ goal [label="Add one invoice  /  No other writes",fillcolor="#f0f5ff",fontname="DejaVu Sans Bold"]
+ a [label="MATCH\n1 invoice · 0 emails",fillcolor="#81e6cf"]
+ b [label="MISMATCH\n1 invoice · 1 email",fillcolor="#ffaca0"]
+ c [label="UNKNOWN\nNo invoice evidence",fillcolor="#ffdc8e"]
  goal -> {a b c}
 }
