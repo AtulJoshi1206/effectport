@@ -1,0 +1,36 @@
+"""Run Inkvoice service actions from its backend source directory."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+from effectport import App
+
+
+def run(db, mode, identity=""):
+    output = subprocess.check_output(
+        ["bun", "ep.ts", mode, str(identity)], text=True, cwd=sys.argv[2],
+        env=dict(PATH=os.environ["PATH"], DATABASE_PATH=str(db)), timeout=60
+    ).strip()
+    return output.splitlines()[-1] if output else None
+
+
+def check_ink(folder, count):
+    db = Path(folder) / "test.db"
+    client = run(db, "init")
+    app = App(db, "ink", count=count)
+    saved = app.check("save draft", lambda: run(db, "draft", client))
+    print("ink save", saved)
+    [identity] = app.ids()
+    original = app.values(identity)
+    print(original)
+    deleted = app.check("delete draft", lambda: run(db, "delete", identity))
+    print("ink delete", deleted)
+    if (saved.verdict != "match" or deleted.verdict != "match"
+            or original["amount"] != 10000 or original["currency"] != "USD"
+            or not original["number"].startswith("DRAFT-")):
+        raise AssertionError("Unexpected Inkvoice effects")
+    run(db, "restore", identity)
+    if app.values(identity) != original:
+        raise AssertionError("Restore failed")

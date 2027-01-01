@@ -30,3 +30,9 @@ The counter measures acceptance within a window ending 500 ms after the database
 The delete test reuses the newly created draft in each disposable database. Invoice Machine marks the row deleted, which appears in the multiset diff as a removal and an addition. We also inspect the deletion timestamp and call restore. Invoice App removes both records. No production records are involved.
 
 Invoice Machine stores totals in dollars. Invoice App uses cents and falls back to the business currency on drafts, so we read its effective currency from the create response. The benchmark compares number assignment rather than requiring identical sequence numbers across apps. The mail-disabled case uses a separate row-count contract to isolate unknown mail evidence.
+
+## Third app
+
+Install Bun 1.3.14 alongside Node. The runner also fetches [Inkvoice](https://github.com/pigontech/inkvoice/tree/7cd15cba3eb936bbd53ac415bd3eb7f4f2bf4a12). Its adapter calls upstream create, delete and restore services. The profile excludes activity logs and SQLite search index tables. The runner checks a USD 100 draft, its provisional DRAFT- number, soft deletion and restoration. Inkvoice's mail settings do not route to our SMTP sink. A zero only describes the local sink. The send and disabled-counter scenarios cover the other two apps.
+
+The observation window now precedes both final reads. The two reads are sequential and do not form a single atomic snapshot.
