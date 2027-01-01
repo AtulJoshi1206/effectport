@@ -30,7 +30,8 @@ def learn(workflow, before, after, *, mail_count):
     if not after.get("deleted") or not before.get("items") or "deleted" not in before:
         raise ValueError("No retained draft and items")
     for key in ("id", "number", "status", "currency", "amount", "items"):
-        if key not in before or key not in after or before[key] != after[key]:
+        if (key not in before or key not in after or before[key] is None
+                or type(before[key]) is not type(after[key]) or before[key] != after[key]):
             raise ValueError(f"Unverified preservation of {key}")
     return Skill(tuple(intents), Action("delete draft", {
         "invoice.removed": 1, "invoice.added": 1, "smtp.added": mail_count,

@@ -9,3 +9,15 @@ The local model ranks schema names using similarity. Literal matches take priori
 - adapt() copies a small trusted SQLite fixture per attempt. A copy isolates database writes only. Callbacks can still access files or networks. Use a separate disposable offline runtime. We do not run untrusted code.
 - The first matching calibration is a candidate for human review. Duplicate values can hide mapping errors. A mismatch during execution stops the trial. Mapping repair cannot fix business logic. Generated profiles never authorize live actions.
 - This does not demonstrate generalization to an unseen production application. A blind evaluation needs an independently selected app and multiple held-out records.
+
+## Run the optional cross-app trial
+
+With the [integration prerequisites](../integration/README.md) and the model folder above, run
+
+```sh
+EFFECTPORT_MODEL=/absolute/path/to/model bash integration/run.sh
+```
+
+The integration trial reads actual before and after values from Invoice Machine and uses a manually labelled click intent. It measures the dedicated sink, proposes a profile from Inkvoice schema names and checks the result against a calibration record from the existing Inkvoice adapter. The calibration record and an explicit ignore list are provided to the verifier. Inkvoice test actions are still hand-written. The experiment runs delete and restore on a copy, then prints the verified candidate. The temporary copy and output are removed at exit.
+
+On the pinned apps the revised ranker passed on proposal one. The implementation was developed using these apps, so treat this as a regression test. Ordinary CI runs the three applications and deterministic ranker tests without downloading model weights.

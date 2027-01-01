@@ -18,6 +18,9 @@ checkout machine davidtorcivia/invoice-machine abc8b466fdb9e56a7dba1075ee292fc34
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$work/uvcache}"
 uv venv --python python3.12 "$work/venv"
 uv pip install --python "$work/venv/bin/python" -r integration/requirements.txt "$work/machine" .
+if [[ -n "${EFFECTPORT_MODEL:-}" ]]; then
+    uv pip install --python "$work/venv/bin/python" '.[learning]'
+fi
 cp integration/app.ts "$work/node/ep.ts"
 cd "$work/node"
 npm ci --no-audit --no-fund --cache "$work/npm"
