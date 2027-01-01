@@ -20,9 +20,12 @@ def observe_with_mail(db, action, *, count=None, ignore=(), wait_seconds=0):
     if not isfinite(wait_seconds) or wait_seconds < 0:
         raise ValueError("Use a finite, nonnegative mail window")
     before = _count(count)
-    effects = observe(db, action, ignore=ignore)
-    if count is not None and wait_seconds:
-        sleep(wait_seconds)
+    def settled():
+        action()
+        if wait_seconds:
+            sleep(wait_seconds)
+
+    effects = observe(db, settled, ignore=ignore)
     after = _count(count)
     if "smtp.added" in effects:
         raise ValueError("Table name smtp conflicts with SMTP evidence")
