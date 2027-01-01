@@ -85,12 +85,44 @@ class AppTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             App(self.db, "ink").values(1)
 
+    def save(self, status="draft", profile="ink", extra=""):
+        app = App(self.db, profile, count=lambda: 0, wait_seconds=0)
+        return app.check("save draft", lambda: self.sql(
+            f"INSERT INTO invoices VALUES (2,'{status}','D-2','USD',100.0,NULL,NULL);"
+            f"INSERT INTO invoice_items VALUES (2,2); {extra}"))
+
+    def test_save_draft(self):
+        self.assertEqual(self.save().verdict, "match")
+
+    def test_save_that_finalises_the_invoice(self):
+        for status in ("sent", "paid", "DRAFT"):
+            with self.subTest(status=status):
+                self.build()
+                report = self.save(status)
+                self.assertEqual((report.verdict, report.changed), ("mismatch", ("status",)))
+
+    def test_save_without_readable_status(self):
+        path = self.profile(lambda config: config["fields"].pop("status"))
+        report = self.save("sent", path)
+        self.assertEqual((report.verdict, report.unknown), ("unknown", ("status",)))
+
+    def test_duplicate_save(self):
+        report = self.save(extra="INSERT INTO invoices VALUES (3,'draft','D-3','USD',100.0,NULL,NULL)")
+        self.assertEqual((report.changed, report.unknown), (("invoice.added",), ("status",)))
+
+    def test_profile_must_state_the_saved_status(self):
+        path = self.profile(lambda config: config["actions"]["save draft"].pop("status"))
+        with self.assertRaises(ValueError):
+            App(self.db, path)
+
+    def test_unknown_action_is_refused_before_it_runs(self):
+        app = App(self.db, "ink", wait_seconds=0)
+        for call in (app.check, app.evidence):
+            with self.assertRaises(KeyError):
+                call("archive", lambda: self.fail("must not execute"))
+
     def test_unlisted_write_on_save(self):
-        self.build(rows=False)
-        app = App(self.db, "ink", count=lambda: 0, wait_seconds=0)
-        report = app.check("save draft", lambda: self.sql(
-            "INSERT INTO invoices VALUES (1,'draft','D-1','USD',100.0,NULL,NULL);"
-            "INSERT INTO invoice_items VALUES (1,1); INSERT INTO outbox VALUES (1)"))
+        report = self.save(extra="INSERT INTO outbox VALUES (1)")
         self.assertEqual(report.unexpected, ("outbox.added",))
 
     def test_profile_lookup(self):
