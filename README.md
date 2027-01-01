@@ -1,12 +1,30 @@
 # EffectPort
 
-**Does “Save” do the same thing in both apps?** An agent moves an invoice workflow to a new app. Both apps save the draft, but the second also queues an email to the customer.
+**Can you undo “Delete draft”?** An AI assistant might learn that deleting a draft moves it to the trash. We tried the same task in two real billing apps with disposable data.
+
+| What happened | Invoice Machine | Invoice App |
+| --- | --- | --- |
+| After deleting one draft | Invoice marked deleted, item retained | Invoice and item rows removed |
+| Can the app restore it? | Restored through the app service | No retained draft in the tested tables |
+| Expected a recoverable deletion | **Match** | **Mismatch** |
+
+Neither app is wrong. They are designed differently.
+
+This checks the application database. Backups and external recovery systems are outside the test.
+
+**Even saving has a hidden difference.** Both apps created a $100 USD draft with one item. Invoice Machine assigned a number immediately. Invoice App left it blank. Checking row counts alone missed this.
+
+Run `bash integration/run.sh` in an isolated Linux environment with the [benchmark prerequisites](integration/README.md). The command runs the upstream applications on temporary data. See the [test code](integration/check.py).
+
+## Quick local example
+
+The smaller example below simulates an extra email in a local outbox. Neither real app sent mail on draft save in our tests.
 
 EffectPort snapshots a SQLite database before and after a test action and compares the changes with your expectations. It flags unexpected changes and missing evidence separately.
 
 ![One invoice matches. A queued email makes it a mismatch. Missing invoice evidence is unknown.](docs/invoice.png)
 
-## Run the demo
+### Run the demo
 
 Download and unzip the project or clone the repository. In the folder containing [demo.py](demo.py), run this with Python 3.10 or newer. No installation, API keys or internet connection required.
 
@@ -35,7 +53,7 @@ Run `bash integration/run.sh` in an isolated Linux environment with the [benchma
 | Create it and also send a message | Mismatch on `smtp.added` |
 | Create it with mail observation disabled | Unknown |
 
-Use `observe_with_mail(db, save, count=read_message_count)` to include an isolated sink's cumulative message count. The database-only `observe` function has no visibility into SMTP. A person must review the evidence and approve any live execution.
+Use `observe_with_mail(db, save, count=read_message_count)` to include an isolated sink's cumulative message count. The database-only `observe` function has no visibility into SMTP. Use `wait_seconds=0.5` to delay the final mail count by half a second after the database snapshot. The default is zero. Later messages can still escape detection. A person must review the evidence and approve any live execution.
 
 ## Observe an isolated test action
 
@@ -52,8 +70,23 @@ Pass an existing SQLite file and a zero-argument function that commits before re
 
 - Export a contract with `goal.to_dict()` and restore it with `Action(**data)`.
 - Each table gets `.added` and `.removed` counts. Updates appear as removal plus addition. Table creation and deletion also produce `.created` and `.dropped` flags.
-- Aliases are explicit. Unmapped tables keep their names and collisions raise an error. Use `ignore={"audit_log"}` only for reviewed noise. Ignored tables are invisible.
+- Aliases are explicit. Unmapped tables keep their names and collisions raise an error. Use `ignore={"audit_log"}` only for reviewed noise. Changes in ignored tables aren't checked, but the table names are listed.
 - Extra integer zeros on row counts represent no change. Other extra values including False and ordinary zeros remain unexpected. Extra None values are unknown.
+
+Pass the observation directly to `goal.check` or through `normalize` to retain the excluded table names in `report.ignored`. Converting it to a plain dictionary loses this metadata.
+
+For a value check, select one record by its unique key. Normalize money to integer minor units before comparing.
+
+```python
+from effectport import Action, read_fields
+
+def check_status(db, invoice_id):
+    fields = read_fields(db, "invoices", {"status": "status"},
+                         key="id", identity=invoice_id)
+    return Action("draft", {"status": "draft"}).check(fields)
+```
+
+Missing rows and SQL NULL produce unknown values. The invoice benchmark separately verifies that the row exists before interpreting a NULL number as unassigned.
 
 ## Check your own workflow
 
@@ -83,7 +116,7 @@ Snapshots scan and hold all included rows in memory. Use small isolated database
 
 ## Research roadmap
 
-1. Add value checks for invoice amount, currency and status.
+1. Extend field checks to multi-item totals and currency rounding.
 2. Test a third, unfamiliar app. Include duplicate invoices, different tax rules and delayed notifications.
 3. Compare transfer against starting from scratch on identical tasks. Publish wrong approvals, unnecessary blocks, unknowns, task success, time and total model cost including setup.
 

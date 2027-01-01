@@ -7,6 +7,32 @@ from pathlib import Path
 Snapshot = dict[str, Counter]
 
 
+class Effects(dict):
+    """Keep exclusions separate from observed values."""
+    def __init__(self, values, *, ignored=()):
+        super().__init__(values)
+        self.ignored = tuple(sorted(set(ignored)))
+
+
+def read_fields(db, table, fields, *, key, identity):
+    """Project one uniquely identified row into named effects. Missing means unknown."""
+    def quote(name):
+        return '"' + name.replace('"', '""') + '"'
+
+    if not fields:
+        raise ValueError("Select at least one field")
+    uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as con:
+        columns = ", ".join("t." + quote(col) for col in fields.values())
+        rows = con.execute(
+            f"SELECT {columns} FROM {quote(table)} AS t WHERE t.{quote(key)} = ? LIMIT 2",
+            (identity,),
+        ).fetchall()
+    if len(rows) > 1:
+        raise ValueError("Ambiguous record identity")
+    return dict(zip(fields, rows[0])) if rows else dict.fromkeys(fields)
+
+
 def snapshot(db, *, ignore=()) -> Snapshot:
     """Read all included tables in a single read transaction."""
     if isinstance(ignore, str):
@@ -52,12 +78,12 @@ def observe(db, action, *, ignore=()):
     excluded = tuple(ignore)
     before = snapshot(db, ignore=excluded)
     action()
-    return diff(before, snapshot(db, ignore=excluded))
+    return Effects(diff(before, snapshot(db, ignore=excluded)), ignored=excluded)
 
 
 def normalize(effects, aliases):
     """Rename resources while preserving operation and unmapped effects."""
-    result = {}
+    result = Effects({}, ignored=getattr(effects, "ignored", ()))
     for key, value in effects.items():
         table, sep, operation = key.rpartition(".")
         if not sep or not table or not operation:

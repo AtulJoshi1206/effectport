@@ -1,4 +1,7 @@
 """Combine a SQLite observation with an isolated SMTP sink's message count."""
+from math import isfinite
+from time import sleep
+
 from .observe import observe
 
 
@@ -12,10 +15,14 @@ def _count(reader):
     return value if type(value) is int and value >= 0 else None
 
 
-def observe_with_mail(db, action, *, count=None, ignore=()):
+def observe_with_mail(db, action, *, count=None, ignore=(), wait_seconds=0):
     """Missing, unavailable or reset counters cannot establish zero delivery."""
+    if not isfinite(wait_seconds) or wait_seconds < 0:
+        raise ValueError("Use a finite, nonnegative mail window")
     before = _count(count)
     effects = observe(db, action, ignore=ignore)
+    if count is not None and wait_seconds:
+        sleep(wait_seconds)
     after = _count(count)
     if "smtp.added" in effects:
         raise ValueError("Table name smtp conflicts with SMTP evidence")

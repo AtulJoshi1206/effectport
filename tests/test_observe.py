@@ -91,3 +91,31 @@ class ObservationTests(unittest.TestCase):
                 raw = observe(self.db, lambda: self.run_sql(f"INSERT INTO {table} VALUES (1)"))
                 result = normalize(raw, {table: "invoice"})
                 self.assertEqual(result["invoice.added"], 1)
+
+    def test_ignored_report_and_delayed_mail(self):
+        from effectport import Action, normalize, observe_with_mail
+        from threading import Timer
+        mail = []
+        timer = Timer(0.02, lambda: mail.append(1))
+        self.addCleanup(timer.join)
+        effects = observe_with_mail(self.db, timer.start, count=lambda: len(mail),
+                                    ignore=["log"], wait_seconds=0.2)
+        report = Action("save", {"smtp.added": 0}).check(normalize(effects, {}))
+        self.assertEqual(report.ignored, ("log",))
+        self.assertEqual(report.changed, ("smtp.added",))
+
+    def test_fields(self):
+        from effectport import read_fields, compare
+        self.run_sql("CREATE TABLE docs(id, status, num, amount, currency);"
+                     "INSERT INTO docs VALUES (1,'draft','A',100,'USD')")
+        fields = {k: k for k in ("status", "num", "amount", "currency")}
+        actual = read_fields(self.db, "docs", fields, key="id", identity=1)
+        expected = dict(status="draft", num="A", amount=100, currency="USD")
+        self.assertEqual(actual, expected)
+        for key in fields:
+            self.assertEqual(compare(expected, {**actual, key: "wrong"}).changed, (key,))
+        missing = read_fields(self.db, "docs", fields, key="id", identity=2)
+        self.assertEqual(compare(expected, missing).verdict, "unknown")
+        self.run_sql("INSERT INTO docs SELECT * FROM docs")
+        with self.assertRaises(ValueError):
+            read_fields(self.db, "docs", fields, key="id", identity=1)
