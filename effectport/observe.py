@@ -53,3 +53,20 @@ def observe(db, action, *, ignore=()):
     before = snapshot(db, ignore=excluded)
     action()
     return diff(before, snapshot(db, ignore=excluded))
+
+
+def normalize(effects, aliases):
+    """Rename resources while preserving operation and unmapped effects."""
+    result = {}
+    for key, value in effects.items():
+        table, sep, operation = key.rpartition(".")
+        if not sep or not table or not operation:
+            raise ValueError(f"Expected resource.operation, got {key!r}")
+        resource = aliases.get(table, table)
+        if not isinstance(resource, str) or not resource.strip():
+            raise ValueError("Resource names must be nonempty strings")
+        canonical = f"{resource}.{operation}"
+        if canonical in result:
+            raise ValueError(f"Ambiguous resource mapping for {canonical}")
+        result[canonical] = value
+    return result

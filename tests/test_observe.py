@@ -45,3 +45,20 @@ class ObservationTests(unittest.TestCase):
         from effectport import observe
         with self.assertRaises(ZeroDivisionError):
             observe(self.db, lambda: 1 / 0)
+
+    def test_unlisted_outbox(self):
+        from effectport import Action, normalize, observe
+        self.run_sql("CREATE TABLE outgoing_mail(id)")
+        effects = observe(self.db, lambda: self.run_sql(
+            'INSERT INTO "a""b" VALUES (1); INSERT INTO outgoing_mail VALUES (1);'
+            'INSERT INTO log VALUES (1)'
+        ), ignore=iter(["log"]))
+        report = Action("save", {"invoice.added": 1}).check(
+            normalize(effects, {'a"b': "invoice"})
+        )
+        self.assertEqual(report.unexpected, ("outgoing_mail.added",))
+
+    def test_collisions(self):
+        from effectport import normalize
+        with self.assertRaises(ValueError):
+            normalize({"a.added": 1, "b.added": 0}, {"a": "b"})
