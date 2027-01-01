@@ -13,9 +13,12 @@ from .observe import normalize, read_fields
 class App:
     def __init__(self, db, profile, *, count=None, wait_seconds=0.5):
         self.db = Path(db).resolve(strict=True)
-        path = Path(profile)
+        # A bare name always means a bundled profile, so a file that happens to
+        # share the name in the working folder cannot replace it.
+        bundled = isinstance(profile, str) and Path(profile).name == profile and not Path(profile).suffix
+        path = Path(__file__).with_name("profiles") / f"{profile}.json" if bundled else Path(profile)
         if not path.is_file():
-            path = Path(__file__).with_name("profiles") / (str(profile) + ".json")
+            raise FileNotFoundError(f"No profile {str(profile)!r}")
         config = json.loads(path.read_text(encoding="utf-8"))
         self.tables = config["tables"]
         self.fields = config["fields"]
@@ -38,8 +41,11 @@ class App:
             return [r[0] for r in con.execute(
                 f"SELECT t.{quote(self.key)} FROM {quote(self.table)} AS t")]
 
+    def _row(self, identity):
+        return read_fields(self.db, self.table, self.fields, key=self.key, identity=identity)
+
     def values(self, identity):
-        data = read_fields(self.db, self.table, self.fields, key=self.key, identity=identity)
+        data = self._row(identity)
         if data["amount"] is not None:
             amount = Decimal(str(data["amount"])) * (100 if self.units == "major" else 1)
             if amount != amount.to_integral_value():
@@ -58,12 +64,23 @@ class App:
             ids = self.ids()
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
-            before = self.values(ids[0])
-            if before["status"] != "draft" or before.get("deleted") is not None:
+            before = self._row(ids[0])
+            if before.get("status") != "draft" or before.get("deleted") is not None:
                 raise ValueError("Expected an active draft")
         effects = self.observe(action)
         if name == "delete draft":
             retained = self.ids() == ids
+            after = self._row(ids[0]) if retained else {}
             effects["retained"] = retained
-            effects["trashed"] = retained and self.values(ids[0]).get("deleted") is not None
+            if not retained:
+                effects["trashed"] = False
+            elif "deleted" in self.fields:
+                effects["trashed"] = after["deleted"] is not None
+            else:
+                effects["trashed"] = None  # No mapped deletion column, so no evidence.
+            for field in self.fields:
+                # Compare stored values and types, as the row diff does.
+                if retained and field != "deleted" and (
+                        (type(after[field]), after[field]) != (type(before[field]), before[field])):
+                    effects[field + ".changed"] = True
         return goal.check(effects)

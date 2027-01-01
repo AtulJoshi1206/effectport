@@ -26,9 +26,11 @@ def test_delete(database, delete_draft, count_test_emails):
     return app.check("delete draft", delete_draft)
 ```
 
-Use an isolated test database containing exactly one active draft and one item. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. A match checks a deletion marker and row changes. The benchmark separately tests actual restoration.
+Use an isolated test database containing exactly one active draft and one item. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. The benchmark separately tests actual restoration.
 
-The bundled [profiles](effectport/profiles) are `machine` (Invoice Machine), `node` (Invoice App), and `ink` (Inkvoice). You can pass a JSON file path instead. Profiles map tables and columns, specify major units or cents for two-decimal currencies, list ignored tables and define expected changes. Use `app.values(id)` to read fields, including amounts in cents. The benchmark also checks Inkvoice's placeholder number, delete and restore.
+For `delete draft`, a match means the row is still there, its deletion marker is set, and its status, number, currency and amount are unchanged. A changed field is reported by name, such as `amount.changed`. If the profile maps no deletion column, a retained row is reported as unknown. `save draft` compares row counts only. It does not read the saved status.
+
+The bundled [profiles](effectport/profiles) are `machine` (Invoice Machine), `node` (Invoice App), and `ink` (Inkvoice). A bare name such as `"ink"` always loads a bundled profile. To use your own, pass a path such as `"./billing.json"`. Profiles map tables and columns, specify major units or cents for two-decimal currencies, list ignored tables and define expected changes. Use `app.values(id)` to read fields, including amounts in cents. The benchmark also checks Inkvoice's placeholder number, delete and restore.
 
 ## Quick local example
 
