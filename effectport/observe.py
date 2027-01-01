@@ -28,3 +28,28 @@ def snapshot(db, *, ignore=()) -> Snapshot:
             # Python equates 1 and 1.0. Preserve SQLite storage types.
             state[name] = Counter(tuple((type(v), v) for v in row) for row in rows)
     return state
+
+
+def diff(before: Snapshot, after: Snapshot) -> dict[str, int]:
+    """Count net row additions and removals, retaining table lifecycle events."""
+    effects = {}
+    for name in sorted(before.keys() | after.keys()):
+        old = before.get(name, Counter())
+        new = after.get(name, Counter())
+        effects[name + ".added"] = (new - old).total()
+        effects[name + ".removed"] = (old - new).total()
+        if name not in before:
+            effects[name + ".created"] = True
+        if name not in after:
+            effects[name + ".dropped"] = True
+    return effects
+
+
+def observe(db, action, *, ignore=()):
+    """Call action once. Exceptions propagate and writes are not rolled back."""
+    if isinstance(ignore, str):
+        raise TypeError("Pass a collection of table names")
+    excluded = tuple(ignore)
+    before = snapshot(db, ignore=excluded)
+    action()
+    return diff(before, snapshot(db, ignore=excluded))

@@ -29,3 +29,19 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             snapshot(missing)
         self.assertFalse(missing.exists())
+
+    def test_updates_and_table_lifecycle(self):
+        from effectport import observe
+        self.run_sql("INSERT INTO log VALUES (1),(1)")
+        result = observe(self.db, lambda: self.run_sql(
+            'UPDATE log SET v=2 WHERE rowid=1; DROP TABLE "a""b"; CREATE TABLE mail(v)'
+        ))
+        self.assertEqual(result["log.added"], 1)
+        self.assertEqual(result["log.removed"], 1)
+        self.assertTrue(result['a"b.dropped'])
+        self.assertTrue(result["mail.created"])
+
+    def test_action_failure(self):
+        from effectport import observe
+        with self.assertRaises(ZeroDivisionError):
+            observe(self.db, lambda: 1 / 0)
