@@ -11,6 +11,8 @@ class Report:
     unexpected: tuple[str, ...]
     unknown: tuple[str, ...]
 
+    ignored: tuple[str, ...] = ()
+
     @property
     def verdict(self) -> str:
         if self.changed or self.unexpected:
@@ -48,7 +50,8 @@ def compare(expected: Mapping[str, Value],
             continue  # Only these reserved counts mean no change.
         else:
             unexpected.append(key)
-    return Report(tuple(changed), tuple(sorted(unexpected)), tuple(sorted(unknown)))
+    return Report(tuple(changed), tuple(sorted(unexpected)), tuple(sorted(unknown)),
+                  getattr(observed, "ignored", ()))
 
 
 @dataclass(frozen=True)
