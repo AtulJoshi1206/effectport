@@ -1,4 +1,5 @@
 """Row-level changes between two reads of a SQLite database."""
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -56,9 +57,9 @@ def read(db):
                             "AND name NOT GLOB 'sqlite_*' ORDER BY name").fetchall()
         virtual = {name for name, sql in found if (sql or "").upper().startswith("CREATE VIRTUAL")}
         shadow = {f"{name}_{part}" for name in virtual for part in SHADOWS}
-        state.derived = tuple(name for name, _ in found if name in virtual | shadow)
+        state.derived = tuple(sorted(virtual))
         for name, _ in found:
-            if name in state.derived:
+            if name in virtual | shadow:
                 continue
             info = con.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
             columns = [row[1] for row in info]
@@ -73,7 +74,48 @@ def read(db):
                     state[name][row[:1]] = dict(zip(columns, row[1:]))
             state.links[name] = {
                 row[3]: (row[2], row[4]) for row in con.execute(f"PRAGMA foreign_key_list({_quote(name)})")}
+    _infer_links(state)
     return state
+
+
+def _infer_links(state):
+    """Find links that are used but not declared, such as customer_id without a foreign key.
+
+    The column must be named after the other table, and every value must be a key there.
+    """
+    stem = lambda name: re.sub(r"(ies|es|s)$", "", name.lower())  # noqa: E731
+    for table, rows in state.items():
+        for column in next(iter(rows.values()), ()):
+            base = re.sub(r"_?(id|uuid|ref|key)$", "", column.lower())
+            if not base or base == column.lower() or column in state.links[table]:
+                continue
+            used = {row[column] for row in rows.values()} - {None}
+            for other, records in state.items():
+                if other != table and used and stem(other) in (stem(base), stem(base) + "y") \
+                        and used <= {key[0] for key in records if len(key) == 1}:
+                    state.links[table][column] = (other, None)
+
+
+def linked(state, table, key, row, other):
+    """Records of another table this record points to, or that point to it."""
+    if other == table:
+        return [(key, row)]
+    for column, (owner, target) in state.links.get(table, {}).items():
+        if owner == other:
+            if row.get(column) is None:
+                return []
+            direct = state.get(other, {}).get((row[column],))
+            if direct is not None and (not target or direct.get(target) == row[column]):
+                return [((row[column],), direct)]
+            return [(found, parent) for found, parent in state.get(other, {}).items()
+                    if target and parent.get(target) == row[column]]
+    found = []
+    for column, (owner, target) in state.links.get(other, {}).items():
+        if owner == table:
+            wanted = row.get(target) if target else key[0]
+            found += [(name, child) for name, child in state.get(other, {}).items()
+                      if child.get(column) is not None and child[column] == wanted]
+    return found
 
 
 def diff(before, after):
