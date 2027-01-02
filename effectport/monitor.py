@@ -34,7 +34,10 @@ class Monitor:
     unless "mail" is "unmonitored", which every result then lists under ignored.
     """
 
-    def __init__(self, database, contract, mail=None):
+    def __init__(self, database, contract, mail=None, *, max_bytes=None):
+        if max_bytes is not None and (type(max_bytes) is not int or max_bytes <= 0):
+            raise ValueError("Use a positive byte budget")
+        self.max_bytes = max_bytes
         self.db = Path(database).resolve(strict=True)
         contract = dict(contract)
         exclusions = contract.pop("ignore", [])
@@ -82,7 +85,7 @@ class Monitor:
         with self.lock:
             if action != self.action or self.pending is not None:
                 raise ValueError("Unknown action or already active")
-            before = read(self.db)
+            before = read(self.db, max_bytes=self.max_bytes)
             if not self.tables <= before.keys():
                 raise ValueError("Target is unavailable")
             ticket = token_urlsafe(24)
@@ -104,7 +107,7 @@ class Monitor:
             # Saves and messages that follow an action a moment later belong to it.
             sleep(self.wait)
             try:
-                after = read(self.db)
+                after = read(self.db, max_bytes=self.max_bytes)
             except (OSError, sqlite3.Error, ValueError):
                 return compare({"database": True}, {}).coverage(before.derived, self.ignore), {"database": True}, {}, []
             return self._report(before, after, self._messages(sent))
