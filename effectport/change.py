@@ -89,6 +89,8 @@ def transfer_change(source, factory, *, identity, value=None, ignore=(), wait=0.
             dialog = page.get_by_role("dialog")
             if dialog.count() == 1:
                 _click(dialog, "button", ["Delete", "Yes, move it", "Move to trash"])
+            # Reload the original listing without transient redirect parameters.
+            page.goto(listing)
         evidence = rec.stop(wait)
         if rec.screen.asked:
             raise StepError("Unexpected native dialog")
