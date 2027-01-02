@@ -158,6 +158,56 @@ class RecorderTests(unittest.TestCase):
         self.assertIn("invoices.number", other.inputs)
         self.assertEqual(other.steps[1]["name"], "{invoices.number}")
 
+    def command(self, *turns):
+        """Run the command a person uses. Each turn acts on the page and then presses Enter."""
+        from contextlib import contextmanager
+        from io import StringIO
+        from threading import Event
+        from unittest.mock import patch
+        from effectport import record, screen
+        from toy import Server
+        ready, left, said = Event(), list(turns), StringIO()
+
+        class Keys:
+            def readline(self):
+                ready.wait(20)
+                ready.clear()
+                return "\n" if done[0] else ""
+        done = [True]
+
+        @contextmanager
+        def window(address, headless):
+            with screen.browser(address) as page:
+                wait = page.wait_for_timeout
+
+                def turn(time):
+                    if left and not ready.is_set() and time == 100:
+                        act = left.pop(0)
+                        act(page) if act else done.__setitem__(0, False)
+                        ready.set()
+                    wait(time)
+                page.wait_for_timeout = turn
+                yield page
+        with TemporaryDirectory() as folder, Server(folder) as app, patch.object(record, "browser", window), \
+                patch("sys.stdin", Keys()), patch("sys.stdout", said), patch("sys.stderr", said):
+            out = Path(folder) / "mine.json"
+            code = record.main([app.origin, str(app.db), str(out)])
+            return code, said.getvalue(), Recording.load(out) if out.exists() else None
+
+    def test_an_early_enter_saves_nothing_and_keeps_recording(self):
+        """What happened the first time a person used it: Enter was pressed before anything was done."""
+        add = self.add("Northgate Pottery", "hello@northgate.example")
+        code, said, recording = self.command(lambda page: None, lambda page: page.get_by_role("link", name="Clients").click(), add)
+        self.assertEqual(code, 0)
+        self.assertLess(said.index("Nothing has been recorded yet"), said.index("The app has saved nothing yet"))
+        self.assertIn('fill "Name" Northgate Pottery', said)
+        self.assertEqual(said.count('click "Create client"'), 1)
+        self.assertIn("clients", [change["table"] for change in recording.changes])
+
+    def test_closed_input_ends_it_without_a_file(self):
+        code, _, recording = self.command(None)
+        self.assertEqual((code, recording), (1, None))
+
     def test_confirm_box_is_part_of_the_step(self):
         dismissed = self.record(self.delete("INV-0600"), confirm=True)
         self.assertFalse(dismissed.steps[-1].get("accept"))
