@@ -138,6 +138,8 @@ A known mismatch takes priority over missing evidence. Both appear in the report
 
 ## Scope and safety
 
+Desktop integrations are experimental on every platform. CI uses synthetic windows. The transfer runner handles simple inserts only. Updating an email and deleting a draft are not general automated transfer operations. MCP checks caller-provided evidence and cannot authenticate it. An empty change list means an observed no-op. Use `"changes": null` for unavailable change evidence. Treat recordings as sensitive, including database changes and related records.
+
 Snapshots scan and hold all included rows in memory. Use small isolated databases without concurrent writers. Net counts cannot verify amounts, draft status, transient writes, delayed jobs or direct network calls. A match alone cannot establish that a live action is safe.
 
 ## Release candidate and playground

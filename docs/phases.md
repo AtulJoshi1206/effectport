@@ -56,7 +56,7 @@ in an arbitrary app. Missing Inkvoice mail evidence still prevents promotion.
 | --- | --- | --- |
 | 14 | Python API | [Automatic and manual replay](replay.md) |
 | 15 | Browser adapter | Real Chromium in CI |
-| 16 | Native label evidence | [Win32, AppKit, GTK](../integration/native.py) and [Tk](../integration/desktop.py) |
+| 16 | Experimental native label evidence | [Win32, AppKit, GTK](../integration/native.py) and [Tk](../integration/desktop.py) |
 | 17 | Embedding adapters | [Local models](transfer.md) and [installed provider SDKs](../integration/providers.py) |
 | 18 | Read-only MCP tools | [Stdio client](../integration/interfaces.py) |
 | 19 | Bounded schema and vector caches | [Cache and failure tests](../tests/test_replay.py) and [request counts](../integration/providers.py) |

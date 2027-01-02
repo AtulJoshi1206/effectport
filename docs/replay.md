@@ -62,7 +62,7 @@ remain outside the verdict. A mismatch can be detected after the write has occur
 From a checkout with Git and Docker installed, run `bash integration/offline.sh`.
 The build downloads Chromium and Playwright and copies source from the current
 Git commit. Local uncommitted edits are excluded. The trials then run inside
-a temporary non-root container with only loopback networking, no host mounts,
+a temporary non-root container with only loopback networking, a read-only test marker as its sole host bind mount,
 a read-only root filesystem and writable temporary storage. This covers the
 form replay tests and SQLite mapping trials. Calling the Python SDK directly
 does not start a container. Use only trusted code and synthetic data.
