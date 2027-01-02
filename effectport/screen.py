@@ -144,11 +144,18 @@ def browser(origin, *, headless=True, channel="chrome", storage=None):
         executable = None
         if channel == "chrome" and not which("google-chrome") and which("chromium"):
             executable, channel = which("chromium"), None
-        engine = play.chromium.launch(executable_path=executable,
-            channel=channel, headless=headless,
+        options = dict(
+            executable_path=executable, channel=channel, headless=headless,
             proxy={"server": "http://127.0.0.1:9", "bypass": f"<-loopback>,{host}"},
             args=["--disable-background-networking", "--disable-sync", "--no-first-run",
                   "--disable-component-update", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
+        for left in (2, 1, 0):
+            try:
+                engine = play.chromium.launch(**options)
+                break
+            except Exception:  # It can crash while starting when several open at once. Nothing has been done yet.
+                if not left:
+                    raise
         try:
             context = engine.new_context(base_url=origin, storage_state=storage, locale="en-US",
                                          timezone_id="UTC", viewport={"width": 1280, "height": 900})

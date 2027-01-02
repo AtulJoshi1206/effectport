@@ -39,7 +39,7 @@ Each step is measured against the rule set for it, not against what its tests co
 | --- | --- | --- | --- |
 | 7 | A different recording produces a different skill | Partial | Holds for [five recordings on Invoice Machine](../integration/learn.py), with [private values hidden](../tests/test_private.py). All were scripted. No person has recorded a task |
 | 8 | Three different actions work, with no expected result written for any of them | Done | [Four tasks on Invoice Machine](../integration/learn.py) are each learned once and judged again with other values. The expected result comes from the recording, and a [test](../tests/test_skill.py) checks that the code names no task. Used in the app it was recorded in |
-| 9 | An AI performs the task in a new app, compared with name matching and with the same AI without the skill | Not done | Words are matched against a fixed list. Nothing uses an AI to operate a screen. [One framework pair](../integration/admin_transfer.py) works. The blind trial completed 0 of 3 tasks |
+| 9 | An AI performs the task in a new app, compared with name matching and with the same AI without the skill | Done | Claude did four tasks learned on Invoice Machine in Inkvoice and Invoice App, [24 of 24 runs](../integration/results/transfer.jsonl). **The same Claude without the skill also did 24 of 24**, so the demonstrated steps did not help it. Name matching did 1 of 8. Both apps were known while this was built |
 | 10 | Catches a wrong record, duplicate, changed value, late change, extra email and an AI that did nothing, among many records | Partial | Each is caught on [made-up databases](../tests/test_monitor.py). Not yet shown on a real app |
 | 11 | The whole app runs isolated, with only the test mail server in reach | Done | [Three real apps](../integration/whole_apps.py) run whole in [a sandbox](../effectport/sandbox.py) on macOS and Linux. A probe inside cannot reach the internet or touch host files, and [the same probe outside can](../tests/test_sandbox.py). Windows is not supported |
 | 12 | Every transferred task gets a verdict, and missing evidence is never a match | Partial | Holds for [the checks that exist](../integration/check.py). Few kinds of task can be transferred |
@@ -51,15 +51,6 @@ HTML disclosure. It uses a small shared vocabulary and token overlap. Ties stop
 the attempt. A high lexical score can still be wrong. Never point it at production.
 The separate draft deletion lab uses reviewed callbacks. It does not click Delete
 in an arbitrary app. Missing Inkvoice mail evidence still prevents promotion.
-
-The [change experiment](../tests/test_change_transfer.py) uses
-`transfer_change(source, factory, identity=name, value=email)` for edits or
-`transfer_change(source, factory, identity=number)` for trash. It requires
-one recorded update and a visible unique target in a fresh disposable fixture.
-It checks the target key and other row changes, allowing updated_at and reviewed
-ignored tables. Trash requires a draft with a deleted_at column. The list check
-assumes a stable URL. Retention cannot establish restorability. The routes use
-written English control names. Neither experiment ran on a new unseen app.
 
 ## Phase 3
 

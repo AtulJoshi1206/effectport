@@ -90,6 +90,26 @@ Only the database and the mail count are read. Nobody's claim about the run is u
 
 `Mailbox` is a local server that never passes mail on. Its count stays unknown until the app delivers one message through `mailbox.prove(...)`. Otherwise an app that never could send mail would look like one that chose not to.
 
+## Use a skill in another app
+
+```python
+from effectport import mapping, perform
+from effectport.claude import Claude
+from effectport.screen import Screen
+
+model = Claude()                                          # Uses the Claude Code command line, signed in.
+before = read("app.db")
+profile, replies = mapping.ask(skill, before, model)      # Where this app keeps things.
+run = perform.by_model(Screen(page), model, perform.taught("add client", skill, inputs), inputs.values())
+result = verify(skill, inputs, before, read("app.db"), profile, mail=mail())
+```
+
+- **Profile mapping** matches the skill's fields to the new app's tables. It is settled before anything is done. A model may only name places that exist, and may not set aside a table that could hold an email, a payment or a job.
+- **Acting** shows the model one screen at a time as text. It answers with clicks and typing. It has no tools, and sees no files.
+- **Judging** ignores what the model says. `run.said` is kept only to compare it with the truth.
+
+Any function that takes `(system, prompt)` and returns a `Reply` can replace Claude. Text from the screen and the database goes to the model, so use made-up data.
+
 ## Limits
 
 - Frames and closed shadow roots are not read. Dragging, drawing and file uploads are not recorded.
