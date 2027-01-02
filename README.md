@@ -145,3 +145,5 @@ Snapshots scan and hold all included rows in memory. Use small isolated database
 See [Contributing](https://github.com/AtulJoshi1206/effectport/blob/main/CONTRIBUTING.md) for starter tasks. Licensed under [Apache 2.0](https://github.com/AtulJoshi1206/effectport/blob/main/LICENSE).
 
 See the [transfer lab](https://github.com/AtulJoshi1206/effectport/blob/main/docs/transfer.md) for experimental profile generation.
+
+[Developer preview](https://github.com/AtulJoshi1206/effectport/blob/main/docs/developers.md) covers the CLI, MCP, interface evidence and model adapters.

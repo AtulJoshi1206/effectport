@@ -12,6 +12,7 @@ license = "Apache-2.0"
 
 [project.optional-dependencies]
 browser = ["playwright>=1.50"]
+mcp = ["mcp>=1.20,<2"]
 learning = ["tokenizers==0.22.2", "onnxruntime>=1.20", "numpy>=1.26"]
 
 [project.urls]
@@ -25,3 +26,7 @@ packages = ["effectport"]
 
 [tool.setuptools.package-data]
 effectport = ["profiles/*.json", "screen.js"]
+
+[project.scripts]
+effectport = "effectport.tools:cli"
+effectport-mcp = "effectport.tools:server"
