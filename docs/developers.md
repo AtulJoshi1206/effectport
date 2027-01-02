@@ -25,3 +25,22 @@ Install `python -m pip install '.[mcp]'`. Configure a stdio client to launch the
 ## Embeddings
 
 `effectport.models.embedding_ranker(embed)` takes a callable returning one numeric vector per string. For example, pass `lambda text: client.embeddings.create(model=model, input=text).data[0].embedding` with your own compatible client. This shares schema names with the provider. Use the local MiniLM option in the transfer lab for private schemas. Each ranker caches up to 512 vectors in memory. Create a fresh ranker when switching models. No execution verdict is cached.
+
+## Desktop applications with Tk
+
+Call `effectport.tk_desktop(window, {"invoice": "status"})` in the GUI thread after
+the window has been displayed. Name a label with `tk.Label(window, name="status", text="Draft")`.
+The adapter reads the text option of uniquely named visible widgets in that window.
+It cannot inspect arbitrary external apps. CI exercises [a live Tk window](../integration/desktop.py)
+on macOS, Windows and Linux. External WebDriver sessions remain separately configured.
+
+## Provider clients
+
+Pass `effectport.models.openai_ranker(client, model=model_id)` or
+`effectport.models.gemini_ranker(client, model=model_id)` as the rank argument to
+`propose` or `adapt`. Supply a synchronous OpenAI or google-genai client and an embedding
+model available to your account. These optional adapters send schema names and prompts to
+the configured service and can incur charges. CI uses simulated SDK responses. The local
+MiniLM trial requires no service credentials.
+
+[Form replay](replay.md) verifies each run again even when reusing a route.

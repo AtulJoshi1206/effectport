@@ -55,3 +55,30 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install '.[mcp,browser]'
       - run: CHROMIUM=$(which google-chrome) python integration/interfaces.py
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a python integration/desktop.py
+      - if: runner.os != 'Linux'
+        run: python integration/desktop.py
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash integration/offline.sh

@@ -50,3 +50,22 @@ class Interfaces(unittest.TestCase):
         self.assertEqual(model.call_count, 2)
         with self.assertRaises(ValueError):
             embedding_ranker(lambda s:[0])("name",["a"])
+
+    def test_provider_rankers(self):
+        from effectport.models import openai_ranker, gemini_ranker
+        from types import SimpleNamespace as Response
+
+        for build in (openai_ranker, gemini_ranker):
+            client = Mock()
+            def response(*, model, **kwargs):
+                self.assertEqual(model, "example")
+                text = kwargs["input" if build is openai_ranker else "contents"]
+                vector = [1, 0] if text == "total cents" else [0, 1]
+                return Response(data=[Response(embedding=vector)],
+                                embeddings=[Response(values=vector)])
+            client.embeddings.create.side_effect = response
+            client.models.embed_content.side_effect = response
+            rank = build(client, model="example")
+            for _ in range(2):
+                self.assertEqual(rank("total_cents", ["name", "total_cents"])[0], "total_cents")
+            self.assertEqual(len(client.mock_calls), 2)

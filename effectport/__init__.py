@@ -8,4 +8,6 @@ from .observe import read_fields
 from .app import App
 from .skills import Skill, learn
 from .transfer import adapt, describe, propose
-from .interfaces import browser, desktop
+from .interfaces import browser, desktop, tk_desktop
+from .skill import learn as learn_recording
+from .replay import replay_insert, verify_insert

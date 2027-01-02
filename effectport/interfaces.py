@@ -20,3 +20,36 @@ def desktop(session, selectors):
         result[field] = (elements[0].text
                          if len(elements) == 1 and elements[0].is_displayed() else None)
     return result
+
+
+def tk_desktop(window, selectors):
+    """Read named, mapped text widgets inside a caller-owned Tk application."""
+    from tkinter import TclError
+
+    def descend(parent):
+        for child in parent.winfo_children():
+            if child.winfo_toplevel() == window:
+                yield child
+                yield from descend(child)
+
+    def read(widget):
+        if not widget.winfo_viewable():
+            return None
+        options = widget.keys()
+        if "show" in options and widget.cget("show"):
+            return None
+        if "text" in options:
+            return str(widget.cget("text"))
+        return None
+
+    indexed = {}
+    for widget in descend(window):
+        indexed.setdefault(widget.winfo_name(), []).append(widget)
+    result = Effects({})
+    for field, name in selectors.items():
+        items = indexed.get(name, [])
+        try:
+            result[field] = read(items[0]) if len(items) == 1 else None
+        except TclError:
+            result[field] = None
+    return result
