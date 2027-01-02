@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from math import isfinite
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
@@ -71,7 +72,7 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
 
     steps = _contract(source, values, ignore)
     if (columns.keys() != values.keys() or len(set(columns.values())) != len(values)
-            or table in ignore or wait < 0 or (route and len(route) != len(steps))):
+            or table in ignore or not isfinite(wait) or wait < 0 or (route and len(route) != len(steps))):
         raise ValueError("Invalid target mapping or observation settings")
     fields = {columns[key]: value for key, value in values.items()}
     used = []

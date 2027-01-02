@@ -5,6 +5,7 @@
 Use an app with made-up data. A recording keeps what was typed and the changed records.
 """
 import json
+from ._json import loads
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -31,7 +32,7 @@ class Recording:
 
     @classmethod
     def load(cls, path):
-        return cls(**json.loads(Path(path).read_text(encoding="utf-8")))
+        return cls(**loads(Path(path).read_text(encoding="utf-8")))
 
 
 def neighbours(state, table, key, row):
