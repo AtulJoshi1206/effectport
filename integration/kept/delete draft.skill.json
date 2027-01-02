@@ -1,0 +1,87 @@
+{
+ "inputs": {
+  "invoices.invoice_number": {
+   "label": "invoice number",
+   "example": "20270102-88",
+   "use": "find"
+  },
+  "clients.business_name": {
+   "label": "business name",
+   "example": "Maple Studio",
+   "use": "find"
+  },
+  "invoices.total": {
+   "label": "total",
+   "example": "2596",
+   "use": "find"
+  },
+  "invoice_items.description": {
+   "label": "description",
+   "example": "Logo refresh",
+   "use": "find"
+  }
+ },
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Invoices"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "#{invoices.invoice_number}",
+   "row": [
+    "{invoices.invoice_number}",
+    "{clients.business_name}",
+    "{invoices.total}",
+    "{invoice_items.description}"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Delete"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Delete",
+   "dialog": "Delete Invoice"
+  }
+ ],
+ "effects": [
+  {
+   "op": "update",
+   "table": "invoices",
+   "where": {
+    "invoices.invoice_number": {
+     "input": "invoices.invoice_number"
+    },
+    "clients.business_name": {
+     "input": "clients.business_name"
+    },
+    "invoices.total": {
+     "input": "invoices.total"
+    },
+    "invoice_items.description": {
+     "input": "invoice_items.description"
+    },
+    "invoices.status": {
+     "is": "draft"
+    }
+   },
+   "set": {
+    "invoices.deleted_at": {
+     "marked": true
+    }
+   }
+  }
+ ],
+ "mail": 0,
+ "home": {
+  "cents": [],
+  "log": []
+ },
+ "unexplained": []
+}

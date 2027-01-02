@@ -1,0 +1,70 @@
+{
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Invoices"
+  },
+  {
+   "do": "fill",
+   "role": "searchbox",
+   "name": "Search",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "press",
+   "role": "searchbox",
+   "name": "Search",
+   "key": "Enter"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "DRAFT-488930 {clients.business_name} {clients.business_name} 2026-06-01 - ${invoices.total}.00 Draft Draft",
+   "shows": [
+    "clients.business_name",
+    "invoices.total"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "More actions"
+  },
+  {
+   "do": "click",
+   "role": "menuitem",
+   "name": "Delete"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Delete",
+   "in": "dialog \"Delete invoice\""
+  }
+ ],
+ "profile": {
+  "tables": {
+   "invoices": "invoices",
+   "clients": "customers",
+   "invoice_items": "invoice_items"
+  },
+  "columns": {
+   "invoices.invoice_number": "invoices.invoice_number",
+   "clients.business_name": "customers.name",
+   "invoices.total": "invoices.total",
+   "invoice_items.description": "invoice_items.description",
+   "invoices.status": "invoices.status",
+   "invoices.deleted_at": "invoices.deleted_at"
+  },
+  "cents": [],
+  "words": {
+   "invoices.status": {}
+  },
+  "log": [
+   "activity_log"
+  ]
+ },
+ "skill": "0b1aa5f4e6512df752e17e073891c58626fc03b2d0f2b32d9401acf7cafd8594",
+ "repairs": []
+}

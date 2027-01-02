@@ -165,16 +165,19 @@ def seed(name, code, folder):
 
 
 @contextmanager
-def signed_in(name, code, filled, folder, *, mail=None):
-    """Start an app on its own copy of filled data and open a signed-in page."""
+def signed_in(name, code, filled, folder, *, mail=None, api=False):
+    """Start an app on its own copy of filled data and open a signed-in page.
+
+    With `api`, also give what the functions in SEND need to make the app send a message.
+    """
     from effectport.screen import browser
 
     shutil.copytree(filled, folder)
     with launch(name, code, folder, mail=mail) as app:
         session = json.loads((Path(folder) / "session.json").read_text(encoding="utf-8"))
+        calls = Api(app.origin, {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in session["cookies"])})
         if mail:
-            api = Api(app.origin, {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in session["cookies"])})
-            if not mail.prove(lambda: SEND[name](api, app)):
+            if not mail.prove(lambda: SEND[name](calls, app)):
                 print(f"{name}: mail stays unknown. {mail.problem[:200]}", flush=True)
         with browser(app.origin, storage=session) as page:
-            yield page, app.db
+            yield (page, app.db, (calls, app)) if api else (page, app.db)

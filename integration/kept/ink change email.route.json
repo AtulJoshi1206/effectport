@@ -1,0 +1,58 @@
+{
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Customers"
+  },
+  {
+   "do": "fill",
+   "role": "searchbox",
+   "name": "Search",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "press",
+   "role": "searchbox",
+   "name": "Search",
+   "key": "Enter"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Edit",
+   "shows": [
+    "clients.business_name"
+   ]
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Email",
+   "in": "section \"Edit customer\"",
+   "value": "{clients.email}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save",
+   "in": "section \"Edit customer\""
+  }
+ ],
+ "profile": {
+  "tables": {
+   "clients": "customers"
+  },
+  "columns": {
+   "clients.business_name": "customers.name",
+   "clients.email": "customers.email"
+  },
+  "cents": [],
+  "words": {},
+  "log": [
+   "activity_log"
+  ]
+ },
+ "skill": "60e49ddf1bf1f2c5db1d489f24d05a8941385b4f715eadb2b1debe2f94449a3f",
+ "repairs": []
+}

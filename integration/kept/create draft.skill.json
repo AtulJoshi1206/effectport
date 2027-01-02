@@ -1,0 +1,152 @@
+{
+ "inputs": {
+  "clients.business_name": {
+   "label": "Client *",
+   "example": "Maple Cycles",
+   "use": "find"
+  },
+  "invoice_items.description": {
+   "label": "Description",
+   "example": "Repaint signboard",
+   "use": "set"
+  },
+  "invoice_items.quantity": {
+   "label": "Qty",
+   "example": "3",
+   "use": "set"
+  },
+  "invoice_items.unit_price": {
+   "label": "Price",
+   "example": "125",
+   "use": "set"
+  }
+ },
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Invoices"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "New Invoice"
+  },
+  {
+   "do": "select",
+   "role": "combobox",
+   "name": "Client *",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "fill",
+   "role": "combobox",
+   "name": "Description",
+   "value": "{invoice_items.description}"
+  },
+  {
+   "do": "fill",
+   "role": "spinbutton",
+   "name": "Qty",
+   "value": "{invoice_items.quantity}"
+  },
+  {
+   "do": "fill",
+   "role": "spinbutton",
+   "name": "Price",
+   "value": "{invoice_items.unit_price}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create Invoice"
+  }
+ ],
+ "effects": [
+  {
+   "op": "add",
+   "table": "invoice_items",
+   "set": {
+    "invoice_items.invoice_id": {
+     "new": "invoices"
+    },
+    "invoice_items.description": {
+     "input": "invoice_items.description"
+    },
+    "invoice_items.quantity": {
+     "input": "invoice_items.quantity"
+    },
+    "invoice_items.unit_price": {
+     "input": "invoice_items.unit_price"
+    },
+    "invoice_items.total": {
+     "product": [
+      "invoice_items.quantity",
+      "invoice_items.unit_price"
+     ]
+    }
+   }
+  },
+  {
+   "op": "add",
+   "table": "invoices",
+   "set": {
+    "invoices.client_id": {
+     "record": {
+      "clients.business_name": "clients.business_name"
+     }
+    },
+    "invoices.client_business": {
+     "input": "clients.business_name"
+    },
+    "invoices.status": {
+     "is": "draft"
+    },
+    "invoices.subtotal": {
+     "product": [
+      "invoice_items.quantity",
+      "invoice_items.unit_price"
+     ]
+    },
+    "invoices.total": {
+     "product": [
+      "invoice_items.quantity",
+      "invoice_items.unit_price"
+     ]
+    }
+   }
+  }
+ ],
+ "mail": 0,
+ "home": {
+  "cents": [],
+  "log": [
+   "invoice_events"
+  ]
+ },
+ "unexplained": [
+  "invoice_events (add)",
+  "invoice_items.id",
+  "invoice_items.sort_order",
+  "invoice_items.unit_type",
+  "invoices.amount_paid",
+  "invoices.base_currency_code",
+  "invoices.client_email",
+  "invoices.created_at",
+  "invoices.currency_code",
+  "invoices.document_type",
+  "invoices.due_date",
+  "invoices.exchange_rate",
+  "invoices.id",
+  "invoices.invoice_number",
+  "invoices.issue_date",
+  "invoices.notes",
+  "invoices.payment_terms_days",
+  "invoices.show_payment_instructions",
+  "invoices.tax_amount",
+  "invoices.tax_enabled",
+  "invoices.tax_name",
+  "invoices.tax_rate",
+  "invoices.updated_at"
+ ]
+}
