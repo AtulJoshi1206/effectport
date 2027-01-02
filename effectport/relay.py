@@ -5,6 +5,7 @@ app's port, and one way out, to the test mail server. Nothing else leads anywher
 """
 import json
 import socket
+import struct
 import subprocess
 import sys
 from threading import Thread
@@ -69,13 +70,28 @@ def from_file(path):
     return listener
 
 
+def add_address(host):
+    """Give this sandbox's own loopback device a second address.
+
+    Done here rather than with the `ip` program, because the permission does not pass to
+    programs started from here. That also keeps it from the app.
+    """
+    import fcntl  # Not on Windows, which has no sandbox to run this in.
+    request = struct.pack("16sH2s4s8s", b"lo:1", socket.AF_INET, b"", socket.inet_aton(host), b"")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as device:
+        fcntl.ioctl(device, 0x8916, request)  # SIOCSIFADDR
+
+
 def main():
+    if sys.argv[1] == "--try-address":
+        add_address(sys.argv[2])
+        return 0
     plan, command = json.loads(sys.argv[1]), sys.argv[2:]
     carry(from_file(plan["app"]), to_port("127.0.0.1", plan["port"]))
     if plan.get("mail"):
         host, port = plan["mail_at"]
         if not host.startswith("127."):
-            subprocess.run(["ip", "addr", "add", f"{host}/32", "dev", "lo"], check=True, capture_output=True)
+            add_address(host)
         carry(socket.create_server((host, port)), to_file(plan["mail"]))
     return subprocess.call(command)
 

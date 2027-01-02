@@ -65,7 +65,8 @@ def _mail_address():
     sandbox add one. Ubuntu's own profile for bubblewrap does not.
     """
     tried = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--unshare-all", "--unshare-user", "--cap-add", "CAP_NET_ADMIN",
-                            "ip", "addr", "add", f"{MAIL_HOST}/32", "dev", "lo"], capture_output=True)
+                            sys.executable, str(Path(__file__).with_name("relay.py")), "--try-address", MAIL_HOST],
+                           capture_output=True)
     return MAIL_HOST if tried.returncode == 0 else "127.0.0.1"
 
 
