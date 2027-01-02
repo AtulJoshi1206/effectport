@@ -52,6 +52,8 @@ the attempt. A high lexical score can still be wrong. Never point it at producti
 The separate draft deletion lab uses reviewed callbacks. It does not click Delete
 in an arbitrary app. Missing Inkvoice mail evidence still prevents promotion.
 
+A [local action-ranking experiment](../integration/local_trial.md) compares source labels, no labels and word matching on two development fixtures. General transfer remains unproven.
+
 ## Phase 3
 
 | Step | Capability | Evidence |

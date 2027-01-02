@@ -38,6 +38,7 @@ Invoice Machine restored a deleted draft. Invoice App removed the draft and its 
 **SolidInvoice scored 0/3** on the [frozen trial](https://github.com/AtulJoshi1206/effectport/issues/13#issuecomment-8304252422). Login was unavailable. Insertion failed while reading SQLite and the other two actions were unsupported. Exact name matching also scored 0/3. There was no AI executor in that tag.
 
 On known development apps Claude completed [24/24 both with and without the skill](https://github.com/AtulJoshi1206/effectport/blob/main/integration/results/transfer.jsonl). The skill showed no success advantage in that trial. Word matching is a separate baseline.
+A [local model trial](https://github.com/AtulJoshi1206/effectport/blob/main/integration/local_trial.md) found a benefit on two small admin fixtures. Both model variants also took an unnecessary step after deleting a draft.
 
 ## More examples
 
