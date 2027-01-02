@@ -166,16 +166,41 @@ def main(arguments=None):
     with browser(address, headless=False) as page:
         recorder = Recorder(page, db)
         recorder.screen.open(address)
-        for message, finish in (("Go to where the task starts, then press Enter here.", recorder.start),
-                                ("Do the task once, then press Enter here.", lambda: recorder.stop().save(out))):
-            print(message)
-            waiting = Thread(target=sys.stdin.readline, daemon=True)
+        recorder.start()
+        print("Recording. Do the task once in the browser window. Each step appears here as you do it.\n"
+              "When the task is finished and saved, come back here and press Enter.", flush=True)
+        told = 0
+        while True:
+            pressed = []
+            waiting = Thread(target=lambda: pressed.append(sys.stdin.readline()), daemon=True)
             waiting.start()
             while waiting.is_alive():
                 page.wait_for_timeout(100)
-            finish()
+                # The newest step may still be replaced, while a word is being typed.
+                told = _tell(recorder.steps[:-1], told, recorder.hidden)
+            recording = recorder.stop()
+            told = _tell(recording.steps, told)
+            if recording.steps and recording.changes:
+                break
+            if not pressed[0]:
+                print("Nothing to save.", file=sys.stderr)
+                return 1
+            print("Nothing has been recorded yet. Use the browser window that opened, then press Enter here." if not recording.steps
+                  else "The app has saved nothing yet. Finish the task, for example with its Save button, then press Enter here.",
+                  flush=True)
+        recording.save(out)
     print(f"Saved {out}")
     return 0
+
+
+def _tell(steps, told, hidden=()):
+    """Show each step once, so that a person can see the recording is working."""
+    guard = Guard(hidden)
+    for number, raw in enumerate(steps[told:], told + 1):
+        step = guard.step(raw)
+        value = "(hidden)" if step.get("secret") else step.get("value", "")
+        print(f"  {number}. {step['do']} \"{step.get('name', '')[:60]}\" {value}".rstrip(), flush=True)
+    return max(told, len(steps))
 
 
 if __name__ == "__main__":

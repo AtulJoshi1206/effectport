@@ -11,7 +11,7 @@ python -m pip install ".[browser]"
 python -m effectport.record http://127.0.0.1:8080 path/to/app.db add-client.json
 ```
 
-A browser opens. Go to where the task starts and press Enter in the terminal. Do the task once and press Enter again.
+A browser opens and recording starts. Do the task once in that window. Each step appears in the terminal as you do it. When the task is finished and saved, press Enter in the terminal. Nothing is saved until the app has changed something, so an early Enter does no harm.
 
 The recording holds:
 

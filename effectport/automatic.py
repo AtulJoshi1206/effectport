@@ -12,7 +12,7 @@ from .transfer import describe
 
 # English concepts shared across applications. No selectors or per-app profiles.
 _WORD = {"contact": "customer", "client": "customer", "new": "create", "add": "create", "save": "create",
-         "organisation": "organization", "e-mail": "email", "team": "group", "bill": "invoice", "reference": "number",
+         "organisation": "organization", "e-mail": "email", "bill": "invoice", "reference": "number",
          "title": "name"}
 _UNSAFE = {"delete", "remove", "send", "publish", "pay", "invite", "submitpayment",
            "archive", "share", "export", "charge", "notify", "email"}
@@ -52,7 +52,16 @@ def _mapping(schema, fields):
     owners = {field.split(".", 1)[0] for field in fields}
     if len(owners) != 1:
         raise StepError("Expected one source table")
-    table = _choose(owners.pop(), [name for name, _ in schema])
+    owner = owners.pop()
+    if any(_words(owner) & _words(name) for name, _ in schema):
+        table = _choose(owner, [name for name, _ in schema])
+    else:
+        # A structural fallback needs a unique, exact field set apart from id.
+        required = {field.split(".", 1)[1] for field in fields}
+        candidates = [name for name, cols in schema if set(cols) - {"id"} == required]
+        if len(candidates) != 1:
+            raise StepError("No unique schema match")
+        table = candidates[0]
     target = dict(schema)[table]
     cols = tuple(_choose(field.split(".", 1)[1], target) for field in fields)
     if len(set(cols)) != len(cols):
@@ -129,8 +138,12 @@ def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
             names = _controls(page, step["role"])
             click = step["do"] == "click"
             query = step["name"]
-            if click and step["role"] == "link" and _words(query) == {"create"}:
-                query += " " + fields[0].split(".", 1)[0]
+            if click and step["role"] == "link":
+                owner = fields[0].split(".", 1)[0]
+                if _words(query) == {"create"}:
+                    query += " " + table
+                elif _words(query) == _words(owner):
+                    query = table
             label = _choose(query, names, click=True) if click else _reveal(page, query, names)
             # A previously verified label must never override new ambiguity.
             if route and route[i] in names and label != route[i]:

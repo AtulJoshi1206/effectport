@@ -108,7 +108,18 @@
 
   // A "show password" button turns the field into plain text, so remember what it was.
   const masked = new WeakSet();
+  // Observe type changes even before the first interaction or screen read.
+  const remember = records => {
+    for (const {target, oldValue} of records) {
+      if (target.type === "password" || oldValue?.toLowerCase() === "password")
+        masked.add(target);
+    }
+  };
+  const types = new MutationObserver(remember);
+  types.observe(document, {subtree: true, attributes: true,
+    attributeFilter: ["type"], attributeOldValue: true});
   const isSecret = (el) => {
+    remember(types.takeRecords());
     if (el.type === "password") masked.add(el);
     return masked.has(el) || /(^|\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\s|$)/i
       .test(el.getAttribute("autocomplete") || "");
