@@ -95,8 +95,10 @@ class App:
                 links = [r[3] for r in con.execute(f'PRAGMA foreign_key_list("{quoted}")')
                          if r[2].casefold() == self.table.casefold() and r[4] in (None, self.key)]
                 cols = {r[1] for r in con.execute(f'PRAGMA table_info("{quoted}")')}
-                if not links and "invoice_id" in cols:
-                    links = ["invoice_id"]
+                if not links:
+                    conventional = self.table.removesuffix("s") + "_id"
+                    if conventional in cols:
+                        links = [conventional]
                 has_items = False
                 if len(links) == 1:
                     link = links[0].replace('"', '""')

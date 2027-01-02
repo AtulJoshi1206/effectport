@@ -26,7 +26,7 @@ def test_delete(database, delete_draft, count_test_emails):
     return app.check("delete draft", delete_draft)
 ```
 
-Use an isolated test database containing exactly one active draft and one item. Deletion checks need one item linked by a single foreign key to the invoice or by an invoice_id column. Missing or ambiguous item evidence is unknown. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. The benchmark separately tests actual restoration.
+Use an isolated test database containing exactly one active draft and one item. Deletion checks need one item linked by a single foreign key to the invoice or by a conventional column such as invoice_id or bill_id. Missing or ambiguous item evidence is unknown. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. The benchmark separately tests actual restoration.
 
 For `delete draft`, a match means the row is still there, its deletion marker is set, and its status, number, currency and amount are unchanged. A changed field is reported by name, such as `amount.changed`. If the profile maps no deletion column, a retained row is reported as unknown.
 
