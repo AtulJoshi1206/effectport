@@ -160,8 +160,10 @@ class Sandbox:
         for hidden in {"/home", "/root", "/tmp", "/var/tmp", "/run", "/mnt", "/media", str(Path.home())}:
             if Path(hidden).is_dir():
                 arguments += ["--tmpfs", hidden]
-        for place in sorted(seen | {self.code, base, relay}, key=lambda item: len(item.parts)):
-            if not any(str(place).startswith(system) for system in ("/usr/", "/bin/", "/lib")):
+        # Links are followed first. One inside the code folder still leads to the place it names.
+        for place in sorted({item.resolve() for item in seen | {self.code, base, relay}}, key=lambda item: len(item.parts)):
+            if not any(str(place).startswith(system) for system in ("/usr/", "/bin/", "/lib")) and (
+                    place == self.code or self.code not in place.parents):
                 arguments += ["--ro-bind", str(place), str(place)]
         arguments += ["--bind", str(self.data), str(self.data), "--bind", str(self.links), str(self.links),
                       "--chdir", str(self.code)]
