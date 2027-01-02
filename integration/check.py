@@ -85,8 +85,7 @@ def deletion(app, name, identity):
         if report.verdict != "match":
             raise AssertionError(report)
         if experiment:
-            transfer(app.db.parent, before, record(app, identity), sink.messages - start,
-                     lambda: sink.messages)
+            transfer(app.db.parent, before, record(app, identity), sink.messages - start)
         asyncio.run(machine(app.db, "restore", identity))
         if app.ids() != [identity] or app.values(identity)["deleted"] is not None:
             raise AssertionError("Restore failed")

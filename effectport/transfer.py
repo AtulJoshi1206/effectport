@@ -11,6 +11,10 @@ from .core import Action
 from .observe import snapshot
 
 
+class MissingMail(ValueError):
+    """The database matched but the mail channel was unobserved."""
+
+
 def describe(db):
     """Only schema names and primary keys are exposed to the ranker."""
     with closing(sqlite3.connect(Path(db).resolve(strict=True).as_uri()+"?mode=ro", uri=True)) as con:
@@ -47,8 +51,8 @@ def adapt(skill, db, rank, *, reference, trial, restore, count, output, limit=12
     """Use trusted test callbacks with private copies. Never run against the original."""
     if (set(reference) != {"status","number","currency","amount","deleted"}
             or reference["status"] != "draft" or reference["deleted"] is not None
-            or not reference["amount"] or not reference["currency"] or count is None):
-        raise ValueError("Need independent draft values and mail evidence")
+            or not reference["amount"] or not reference["currency"]):
+        raise ValueError("Need independent draft values")
     schema = describe(db)
     with TemporaryDirectory() as work:
         path = Path(work) / "proposal.json"
@@ -73,16 +77,20 @@ def adapt(skill, db, rank, *, reference, trial, restore, count, output, limit=12
             if not items:
                 raise ValueError("No items to verify")
             report = app.check(skill.goal.name, lambda: trial(copy, identity))
-            if report.verdict != "match":
+            if report.verdict == "mismatch" or set(report.unknown) - {"smtp.added"}:
                 raise ValueError(f"Incompatible or unobserved effects: {report}")
             if any(app.values(identity)[k] != v for k,v in reference.items() if k != "deleted"):
                 raise ValueError("Retained draft changed")
-            baseline = count()
+            baseline = count() if count else None
             restored = app.observe(lambda: restore(copy, identity))
-            if (snapshot(copy)[item_table] != items or app.ids() != [identity] or app.values(identity) != reference
-                    or restored.get("smtp.added") != 0 or count() != baseline
-                    or Action("restore", {"invoice.added": 1, "invoice.removed": 1, "smtp.added": 0}).check(restored).verdict != "match"):
+            restore_goal = Action("restore", {"invoice.added": 1, "invoice.removed": 1, "smtp.added": 0})
+            checked = restore_goal.check(restored)
+            if (snapshot(copy)[item_table] != items or app.ids() != [identity]
+                    or app.values(identity) != reference or checked.verdict == "mismatch"
+                    or set(checked.unknown) - {"smtp.added"}):
                 raise ValueError("Restore verification failed")
+            if report.unknown or checked.unknown or count is None or count() != baseline:
+                raise MissingMail("SMTP unknown. No profile saved.")
             with Path(output).open("x", encoding="utf8") as out:
                 out.write(path.read_text())
             return attempt
