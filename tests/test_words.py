@@ -13,4 +13,3 @@ class Words(unittest.TestCase):
     def test_unique_shape(self):
         self.assertEqual(_mapping((("people",("id","name","email")), ("departments",("id","name"))),
                                   ("units.name",)), ("departments",("name",)))
-

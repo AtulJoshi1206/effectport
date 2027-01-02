@@ -91,3 +91,12 @@ route under a new name. Files contain labels, which can be sensitive. Save
 operations refuse to overwrite an existing file. The in-memory mapping cache
 holds up to 128 schema and source-field combinations. Inspect it with
 `effectport.mapping_cache()`. Every attempt reads fresh effects.
+
+### What the automatic insert demo uses
+
+The automatic runner uses word matching. When no table name overlaps the source,
+it tries a unique exact set of field names apart from the id column. It then
+compares visible link labels with the selected table name. Multiple compatible
+tables stop the trial. A unique layout can still represent the wrong concept,
+so only run against disposable data. The Flask-Admin example demonstrates this
+heuristic and carries no evidence of AI generalization.
