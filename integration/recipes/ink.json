@@ -1,6 +1,10 @@
 {
   "name": "Inkvoice",
-  "command": ["bun", "run", "packages/backend/src/index.ts"],
+  "command": [
+    "bun",
+    "run",
+    "packages/backend/src/index.ts"
+  ],
   "env": {
     "NODE_ENV": "production",
     "HOST": "127.0.0.1",
@@ -10,7 +14,11 @@
     "ADMIN_PASS": "{password}",
     "JWT_SECRET": "synthetic-secret-for-tests-only-0123456789",
     "COOKIE_SECURE": "false",
-    "UPDATE_CHECK": "false"
+    "UPDATE_CHECK": "false",
+    "SMTP_HOST": "{mail_host}",
+    "SMTP_PORT": "{mail_port}",
+    "SMTP_FROM": "me@lind-studio.example",
+    "SMTP_SECURE": "false"
   },
   "database": "app.db",
   "ready": "/health"

@@ -6,6 +6,7 @@ Use an app with made-up data. A recording keeps what was typed and the changed r
 """
 import json
 import os
+import re
 from ._json import loads
 import sys
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Thread
 
-from .changes import diff, read
+from .changes import diff, linked, read
 from .screen import Screen, StepError, browser
 from .plugins import CounterPlugin
 from .private import Guard, sensitive_name
@@ -25,7 +26,8 @@ class Recording:
     steps: list
     changes: list
     related: list = field(default_factory=list)  # Records linked to the changed ones.
-    variety: dict = field(default_factory=dict)  # Columns that hold one of a few values.
+    links: dict = field(default_factory=dict)  # Columns that point to another table.
+    states: dict = field(default_factory=dict)  # Status-like columns whose value was on screen.
     mail: int | None = None
     started: str = ""
     ended: str = ""
@@ -39,35 +41,69 @@ class Recording:
     @classmethod
     def load(cls, path):
         data = loads(Path(path).read_text(encoding="utf-8"))
+        data.pop("variety", None)  # Saved by earlier versions. Replaced by `states`.
         data.setdefault("skipped", ["<legacy coverage unavailable>"])
         return cls(**data)
 
 
 def neighbours(state, table, key, row):
-    """Records this one points to, and records that point to it."""
-    for column, (other, target) in state.links.get(table, {}).items():
-        for found, parent in state.get(other, {}).items():
-            if row.get(column) is not None and (parent.get(target) if target else found[0]) == row[column]:
-                yield {"table": other, "key": list(found), "row": parent, "of": table, "link": column, "way": "parent"}
-    for other, links in state.links.items():
-        for column, (owner, target) in links.items():
-            if owner != table or other == table:
-                continue
-            for found, child in state.get(other, {}).items():
-                if child.get(column) is not None and child[column] == (row.get(target) if target else key[0]):
-                    yield {"table": other, "key": list(found), "row": child, "of": table, "link": column, "way": "child"}
+    """Records linked to this one in either direction."""
+    for other in state:
+        if other != table:
+            for found, record in linked(state, table, key, row, other):
+                yield {"table": other, "key": list(found), "row": record, "of": table}
 
 
-def variety(state, tables, most=8):
-    """Columns with two to eight distinct values over at least twice as many records."""
+def states(state, changes, text, most=8):
+    """Columns holding one of a few words, when a changed record's word was on screen.
+
+    A status such as "draft" is the usual case. At least two different words must be
+    in use, over at least twice as many records, or the column says nothing.
+    """
     found = {}
-    for table in tables:
-        rows = list(state.get(table, {}).values())
-        for column in rows[0] if rows else ():
-            values = {(type(row[column]).__name__, row[column]) for row in rows if row[column] is not None}
-            if 2 <= len(values) <= most and len(rows) >= 2 * len(values):
-                found[f"{table}.{column}"] = sorted((value for _, value in values), key=repr)
+    for change in changes:
+        for row in filter(None, (change.before, change.after)):
+            for column, value in row.items():
+                if not isinstance(value, str) or len(value) < 3 or len(value) > 24:
+                    continue
+                used = {record[column] for record in state.get(change.table, {}).values()} - {None}
+                if 2 <= len(used) <= most and len(state[change.table]) >= 2 * len(used) \
+                        and re.search(rf"(?<!\w){re.escape(value.replace('_', ' '))}(?!\w)", text, re.I):
+                    found[f"{change.table}.{column}"] = sorted(used | {value}, key=str)
     return found
+
+
+def describe(steps, before, after, *, text="", mail=None, started=None, ended=None, hidden=()):
+    """Put the steps together with what changed between two reads of the database.
+
+    `hidden` holds text typed in password fields, to be blanked wherever it appears.
+    """
+    changes, now = diff(before, after), datetime.now(timezone.utc)
+    related, tables = [], {change.table for change in changes}
+    for change in changes:
+        state, row = (after, change.after) if change.op == "add" else (before, change.before)
+        if row is not None:
+            related += neighbours(state, change.table, change.key, row)
+    seen = " ".join([text] + [step.get("in", "") for step in steps])
+    # Compared first and hidden after, so a changed password is still a change.
+    guard = Guard(hidden)
+
+    def keep(table):
+        """Columns that link records are needed to follow them, unless they hold a secret."""
+        return {name for name in after.links.get(table, {}) if not sensitive_name(name)}
+    shown = [dict(change.to_dict(), key=guard.key(change.key, change.before or change.after),
+                  before=guard.row(change.before, keep=keep(change.table)),
+                  after=guard.row(change.after, change.before, keep(change.table))) for change in changes]
+    related = [dict(item, key=guard.key(item["key"], item["row"]), row=guard.row(item["row"], keep=keep(item["table"])))
+               for item in related]
+    words = {name: values for name, values in states(before, changes, seen).items()
+             if not any(guard.private(name.split(".", 1)[1], value) for value in values)}
+    return Recording(
+        steps=[guard.step(step) for step in steps], changes=shown, related=related, states=words, mail=mail,
+        links={f"{table}.{column}": owner for table in sorted(tables | {item["table"] for item in related})
+               for column, (owner, _) in after.links.get(table, {}).items()},
+        skipped=sorted(set(before.derived) | set(after.derived)),
+        started=(started or now).isoformat(), ended=(ended or now).isoformat())
 
 
 class Recorder:
@@ -111,35 +147,11 @@ class Recorder:
             raise StepError("Page did not settle after recording")
         self.screen._call("() => window.__effectport.flush()")
         self.page.wait_for_timeout(1000 * wait)
-        after = read(self.db)
-        changes = diff(self.before, after)
-        related = []
-        for change in changes:
-            state, row = (after, change.after) if change.op == "add" else (self.before, change.before)
-            if row is not None:
-                related += neighbours(state, change.table, change.key, row)
-        # Compared first and hidden after, so a changed password is still a change.
-        guard, keep = Guard(self.hidden), self._kept(after)
-        shown = [dict(change.to_dict(), key=guard.key(change.key, change.before or change.after),
-                      before=guard.row(change.before, keep=keep(change.table)),
-                      after=guard.row(change.after, change.before, keep(change.table))) for change in changes]
-        for item in related:
-            item["key"] = guard.key(item["key"], item["row"])
-            item["row"] = guard.row(item["row"], keep=keep(item["table"]))
-        words = {name: values for name, values in variety(self.before, sorted({c.table for c in changes})).items()
-                 if not any(guard.private(name.split(".", 1)[1], value) for value in values)}
         sent = CounterPlugin("smtp", self.mail).sample()
         measured = type(sent) is int and type(self.sent) is int and sent >= self.sent >= 0
-        return Recording(
-            skipped=sorted(set(self.before.derived) | set(after.derived)),
-            steps=[guard.step(step) for step in self.steps], changes=shown, related=related, variety=words,
-            mail=sent - self.sent if measured else None,
-            started=self.started.isoformat(), ended=datetime.now(timezone.utc).isoformat())
-
-    @staticmethod
-    def _kept(state):
-        """Columns that link records are needed to follow them, and hold no secret of their own."""
-        return lambda table: {name for name in state.links.get(table, {}) if not sensitive_name(name)}
+        return describe(self.steps, self.before, read(self.db), text=self.screen.text(), hidden=self.hidden,
+                        mail=sent - self.sent if measured else None,
+                        started=self.started, ended=datetime.now(timezone.utc))
 
 
 def main(arguments=None):

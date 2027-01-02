@@ -68,6 +68,7 @@ class RecordingTests(unittest.TestCase):
     def record(self, script, typed=()):
         recorder = Recorder(Mock(), self.db, mail=lambda: 0)
         recorder.screen = Mock()
+        recorder.screen.text.return_value = ""
         recorder.start()
         for value in typed:
             recorder._add(dict(do="fill", role="textbox", name="Password", secret=True, value="", hide=value))

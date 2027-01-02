@@ -34,6 +34,7 @@ class SkippedTests(unittest.TestCase):
     def test_saved_recording(self):
         rec = Recorder(Mock(), self.path, mail=lambda:0)
         rec.screen = Mock()
+        rec.screen.text.return_value = ""
         rec.start()
         self.insert()
         file = self.path.with_suffix(".json")

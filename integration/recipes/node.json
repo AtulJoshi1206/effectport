@@ -1,10 +1,15 @@
 {
   "name": "Invoice App",
-  "command": ["node", "dist-server/server.js"],
+  "command": [
+    "node",
+    "dist-server/server.js"
+  ],
   "env": {
     "HOST": "127.0.0.1",
     "PORT": "{port}",
-    "DATABASE_URL": "{data}/app.db"
+    "DATABASE_URL": "{data}/app.db",
+    "SMTP_URL": "smtp://{mail_host}:{mail_port}",
+    "MAIL_FROM": "me@lind-studio.example"
   },
   "database": "app.db",
   "ready": "/api/v1/health"
