@@ -15,14 +15,41 @@ def evaluate(expected: dict, observed: dict) -> dict:
     return {"verdict": report.verdict, **{k: list(v) for k, v in asdict(report).items()}}
 
 
+def check_insert(expected: dict, observed: dict) -> dict:
+    """Verify supplied insert evidence. No database or shell access."""
+    from .record import Recording
+    from .replay import verify_insert
+
+    if (not isinstance(expected, dict) or set(expected) != {"table", "fields"}
+            or not isinstance(expected["table"], str) or not expected["table"].strip()
+            or not isinstance(expected["fields"], dict)
+            or not isinstance(observed, dict) or not isinstance(observed.get("changes"), list)):
+        raise ValueError("Supply table and fields plus recording changes")
+    compare(expected["fields"], {})
+    for change in observed["changes"]:
+        if (not isinstance(change, dict) or not isinstance(change.get("table"), str)
+                or not change["table"].strip()
+                or change.get("op") not in ("add", "remove", "update", "create", "drop")
+                or (change["op"] == "add" and not isinstance(change.get("after"), dict))):
+            raise ValueError("Invalid recording change")
+    mail = observed.get("mail")
+    if mail is not None and (type(mail) is not int or mail < 0):
+        raise ValueError("Use a nonnegative mail count or null")
+    evidence = Recording([], observed["changes"], mail=mail)
+    report = verify_insert(evidence, expected["table"], expected["fields"])
+    return {"verdict": report.verdict, **{k: list(v) for k, v in asdict(report).items()}}
+
+
 def cli():
     parser = argparse.ArgumentParser(description=evaluate.__doc__)
+    parser.add_argument("--insert", action="store_true", help=check_insert.__doc__)
     parser.add_argument("expected", help="JSON file with required effects")
     parser.add_argument("observed", help="JSON file with observed effects")
     options = parser.parse_args()
     try:
         with open(options.expected, encoding="utf8") as first, open(options.observed, encoding="utf8") as second:
-            result = evaluate(json.load(first), json.load(second))
+            check = check_insert if options.insert else evaluate
+            result = check(json.load(first), json.load(second))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True))
@@ -33,6 +60,7 @@ def server():
     from mcp.server.fastmcp import FastMCP
     service = FastMCP("EffectPort")
     service.tool()(evaluate)
+    service.tool()(check_insert)
     service.run(transport="stdio")
 
 

@@ -69,3 +69,14 @@ class Interfaces(unittest.TestCase):
             for _ in range(2):
                 self.assertEqual(rank("total_cents", ["name", "total_cents"])[0], "total_cents")
             self.assertEqual(len(client.mock_calls), 2)
+
+    def test_checked_insert_evidence(self):
+        from effectport.tools import check_insert
+        contract = {"table":"contacts", "fields":{"name":"Ada"}}
+        change = {"op":"add", "table":"contacts", "after":{"name":"Ada"}}
+        for mail, verdict in [(None, "unknown"), (1, "mismatch"), (0, "match")]:
+            result = check_insert(contract, {"changes":[change], "mail":mail})
+            self.assertEqual(result["verdict"], verdict)
+        for bad in [{"changes":[{}]}, {"changes":[change], "mail":False}, {}]:
+            with self.assertRaises(ValueError):
+                check_insert(contract, bad)
