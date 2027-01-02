@@ -1,17 +1,17 @@
 """Profile-driven checks for disposable, single-invoice databases."""
-import json
+from ._json import loads
 import sqlite3
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
 from .core import Action
-from .mail import observe_with_mail
+from .plugins import CounterPlugin, observe_counters
 from .observe import normalize, read_fields
 
 
 class App:
-    def __init__(self, db, profile, *, count=None, wait_seconds=0.5):
+    def __init__(self, db, profile, *, count=None, wait_seconds=0.5, plugins=()):
         self.db = Path(db).resolve(strict=True)
         # A bare name always means a bundled profile, so a file that happens to
         # share the name in the working folder cannot replace it.
@@ -19,7 +19,22 @@ class App:
         path = Path(__file__).with_name("profiles") / f"{profile}.json" if bundled else Path(profile)
         if not path.is_file():
             raise FileNotFoundError(f"No profile {str(profile)!r}")
-        config = json.loads(path.read_text(encoding="utf-8"))
+        config = loads(path.read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or set(config) != {
+                "key", "tables", "fields", "units", "actions", "ignore"}:
+            raise ValueError("Invalid profile keys")
+        def name(value):
+            return isinstance(value, str) and value.strip() and "\0" not in value
+        for part in ("fields", "tables"):
+            mapping = config[part]
+            if (not isinstance(mapping, dict) or not mapping
+                    or not all(name(k) and name(v) for k, v in mapping.items())
+                    or len(set(mapping.values())) != len(mapping)):
+                raise ValueError("Invalid or duplicate profile mapping")
+        if (not isinstance(config["ignore"], list) or not all(map(name, config["ignore"]))
+                or not name(config["key"]) or not isinstance(config["actions"], dict)
+                or not config["actions"] or not all(isinstance(a, dict) for a in config["actions"].values())):
+            raise ValueError("Invalid profile configuration")
         self.tables = config["tables"]
         self.fields = config["fields"]
         self.ignore = config["ignore"]
@@ -34,6 +49,7 @@ class App:
             raise ValueError("State the expected status for save draft")
         self.table = next(k for k, v in self.tables.items() if v == "invoice")
         self.count = count
+        self.plugins = tuple(plugins)
         self.wait_seconds = wait_seconds
 
     def ids(self):
@@ -50,13 +66,13 @@ class App:
         data = self._row(identity)
         if data["amount"] is not None:
             amount = Decimal(str(data["amount"])) * (100 if self.units == "major" else 1)
-            if amount != amount.to_integral_value():
+            if not amount.is_finite() or amount != amount.to_integral_value():
                 raise ValueError("Fractional cent")
             data["amount"] = int(amount)
         return data
 
     def observe(self, action):
-        raw = observe_with_mail(self.db, action, count=self.count,
+        raw = observe_counters(self.db, action, plugins=(CounterPlugin("smtp", self.count), *self.plugins),
                                 wait_seconds=self.wait_seconds, ignore=self.ignore)
         return normalize(raw, self.tables)
 
@@ -65,6 +81,8 @@ class App:
         if name not in self.goals:
             raise KeyError(name)
         ids = self.ids()
+        if len(set(ids)) != len(ids) or None in ids:
+            raise ValueError("Expected unique non-null record identifiers")
         if name == "delete draft":
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
@@ -74,7 +92,10 @@ class App:
         effects = self.observe(action)
         if name == "save draft":
             # Only one new record can be read without guessing which one was saved.
-            added = set(self.ids()).difference(ids)
+            current = self.ids()
+            if None in current or len(set(current)) != len(current):
+                raise ValueError("Expected unique non-null record identifiers")
+            added = set(current).difference(ids)
             effects["status"] = self._row(added.pop()).get("status") if len(added) == 1 else None
         if name == "delete draft":
             retained = self.ids() == ids

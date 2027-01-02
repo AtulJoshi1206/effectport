@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from math import isfinite
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
@@ -21,6 +22,8 @@ def _contract(source, values, ignored):
     changes = [c for c in source.changes if c["table"] not in ignored]
     if len(changes) != 1 or changes[0]["op"] != "add" or type(source.mail) is not int or source.mail != 0:
         raise ValueError("Demonstrate one insert with measured zero mail")
+    if any(step.get("secret") for step in source.steps):
+        raise ValueError("Cannot transfer secret fields")
     skill = learn(source)
     if not values or values.keys() != skill.inputs.keys():
         raise ValueError("Supply all and only recorded fields")
@@ -71,7 +74,7 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
 
     steps = _contract(source, values, ignore)
     if (columns.keys() != values.keys() or len(set(columns.values())) != len(values)
-            or table in ignore or wait < 0 or (route and len(route) != len(steps))):
+            or table in ignore or not isfinite(wait) or wait < 0 or (route and len(route) != len(steps))):
         raise ValueError("Invalid target mapping or observation settings")
     fields = {columns[key]: value for key, value in values.items()}
     used = []
@@ -97,7 +100,8 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
                 target.fill(values[step["value"][1:-1]])
             else:
                 target.click()
-            recorder.screen.settle()
+            if not recorder.screen.settle():
+                raise StepError("Page did not settle")
             if recorder.screen.asked:
                 raise StepError("Unexpected confirmation")
         result = verify_insert(recorder.stop(wait), table, fields, ignore=ignore)

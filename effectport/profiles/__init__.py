@@ -1,0 +1,1 @@
+"""Bundled invoice profiles."""

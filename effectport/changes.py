@@ -61,16 +61,25 @@ def read(db):
             if name in state.derived:
                 continue
             info = con.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
-            columns = [row[1] for row in info]
             keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
-            rows = con.execute(f"SELECT {'' if keys else '_rowid_, '}* FROM {_quote(name)}")
+            prefix = ""
+            if not keys:
+                names = {r[1].lower() for r in con.execute(f"PRAGMA table_xinfo({_quote(name)})")}
+                identity = next((x for x in ("_rowid_", "rowid", "oid") if x not in names), None)
+                if identity is None:
+                    raise ValueError("All SQLite row identifiers are shadowed")
+                prefix = identity + ", "
+            rows = con.execute(f"SELECT {prefix}* FROM {_quote(name)}")
+            # Cursor metadata includes generated columns omitted by table_info.
+            offset = 0 if keys else 1
+            columns = [entry[0] for entry in rows.description[offset:]]
             state[name] = {}
             for row in rows:
-                if keys:
-                    record = dict(zip(columns, row))
-                    state[name][tuple(record[key] for key in keys)] = record
-                else:
-                    state[name][row[:1]] = dict(zip(columns, row[1:]))
+                record = dict(zip(columns, row[offset:], strict=True))
+                key = tuple(record[k] for k in keys) if keys else row[:1]
+                if key in state[name] or None in key:
+                    raise ValueError("Missing or ambiguous SQLite identity")
+                state[name][key] = record
             state.links[name] = {
                 row[3]: (row[2], row[4]) for row in con.execute(f"PRAGMA foreign_key_list({_quote(name)})")}
     return state

@@ -5,6 +5,7 @@ import json
 import sys
 
 from .core import compare
+from ._json import loads
 
 
 def evaluate(expected: dict, observed: dict) -> dict:
@@ -49,7 +50,7 @@ def cli():
     try:
         with open(options.expected, encoding="utf8") as first, open(options.observed, encoding="utf8") as second:
             check = check_insert if options.insert else evaluate
-            result = check(json.load(first), json.load(second))
+            result = check(loads(first.read()), loads(second.read()))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True))

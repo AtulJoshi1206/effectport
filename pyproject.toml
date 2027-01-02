@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "effectport"
-version = "0.3.0.dev0"
+version = "0.3.0rc1"
 description = "Compare observed workflow effects across applications"
 requires-python = ">=3.10"
 readme = "README.md"
@@ -22,10 +22,11 @@ Issues = "https://github.com/AtulJoshi1206/effectport/issues"
 Releases = "https://pypi.org/project/effectport/#history"
 
 [tool.setuptools]
-packages = ["effectport"]
+packages = ["effectport", "effectport.profiles"]
 
 [tool.setuptools.package-data]
-effectport = ["profiles/*.json", "screen.js"]
+effectport = ["screen.js"]
+"effectport.profiles" = ["*.json"]
 
 [project.scripts]
 effectport = "effectport.tools:cli"

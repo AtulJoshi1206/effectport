@@ -23,6 +23,8 @@ class Report:
 def compare(expected: Mapping[str, Value],
             observed: Mapping[str, Value | None]) -> Report:
     """Missing evidence is unknown. Extra observations require review."""
+    if not isinstance(expected, Mapping) or not isinstance(observed, Mapping):
+        raise ValueError("Effects must be mappings")
     if not expected:
         raise ValueError("Specify at least one required effect")
     for record, allow_unknown in ((expected, False), (observed, True)):

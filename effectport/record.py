@@ -5,6 +5,7 @@
 Use an app with made-up data. A recording keeps what was typed and the changed records.
 """
 import json
+from ._json import loads
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -12,7 +13,8 @@ from pathlib import Path
 from threading import Thread
 
 from .changes import diff, read
-from .screen import Screen, browser
+from .screen import Screen, StepError, browser
+from .plugins import CounterPlugin
 
 
 @dataclass
@@ -31,7 +33,7 @@ class Recording:
 
     @classmethod
     def load(cls, path):
-        return cls(**json.loads(Path(path).read_text(encoding="utf-8")))
+        return cls(**loads(Path(path).read_text(encoding="utf-8")))
 
 
 def neighbours(state, table, key, row):
@@ -85,14 +87,16 @@ class Recorder:
         self.steps.append(kept)
 
     def start(self):
-        self.screen.settle()
+        if not self.screen.settle():
+            raise StepError("Page did not settle before recording")
         self.steps.clear()
-        self.before, self.sent = read(self.db), self.mail() if self.mail else None
+        self.before, self.sent = read(self.db), CounterPlugin("smtp", self.mail).sample()
         self.started = datetime.now(timezone.utc)
 
     def stop(self, wait=0.5):
         """Finish after the page has settled and late writes have had time to arrive."""
-        self.screen.settle()
+        if not self.screen.settle():
+            raise StepError("Page did not settle after recording")
         self.screen._call("() => window.__effectport.flush()")
         self.page.wait_for_timeout(1000 * wait)
         after = read(self.db)
@@ -102,7 +106,7 @@ class Recorder:
             state, row = (after, change.after) if change.op == "add" else (self.before, change.before)
             if row is not None:
                 related += neighbours(state, change.table, change.key, row)
-        sent = self.mail() if self.mail else None
+        sent = CounterPlugin("smtp", self.mail).sample()
         measured = type(sent) is int and type(self.sent) is int and sent >= self.sent >= 0
         return Recording(
             steps=list(self.steps), changes=[change.to_dict() for change in changes], related=related,

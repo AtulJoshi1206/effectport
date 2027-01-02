@@ -1,7 +1,9 @@
 """Discover a text-insert route from schema and visible controls before writing."""
 from functools import lru_cache
 import json
+from ._json import loads
 from pathlib import Path
+from math import isfinite
 import re
 
 from .replay import _contract, _fixture, verify_insert, Trial
@@ -99,7 +101,7 @@ def save_route(trial, path):
 
 
 def load_route(path):
-    labels = json.loads(Path(path).read_text(encoding="utf8"))
+    labels = loads(Path(path).read_text(encoding="utf8"))
     if not isinstance(labels, list) or not labels or not all(
             isinstance(label, str) and label.strip() for label in labels):
         raise ValueError("Invalid route")
@@ -109,7 +111,7 @@ def load_route(path):
 def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
     """Infer one insert in a disposable app. Return a route only after verification."""
     steps = _contract(source, values, ignore)
-    if wait < 0 or (route and len(route) != len(steps)):
+    if not isfinite(wait) or wait < 0 or (route and len(route) != len(steps)):
         raise ValueError("Invalid wait or route")
     if any(step["role"] not in (("textbox",) if step["do"] == "fill" else ("link", "button"))
            for step in steps):
