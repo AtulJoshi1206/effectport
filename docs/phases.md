@@ -1,6 +1,6 @@
 # What the transfer and developer tools can do
 
-These are the acceptance checks for the research preview on main. Use a checkout
+This is what the research preview on main does and does not do yet. Use a checkout
 with Python 3.12 and Chrome or Chromium. The earlier PyPI alpha has a smaller API.
 
 ## Try a transfer
@@ -33,15 +33,17 @@ It cannot establish generalization to unseen applications.
 
 ## Phase 2
 
-| Step | Capability | Evidence |
-| --- | --- | --- |
-| 7 | Record browser demonstrations, with private values hidden | [Five recordings on Invoice Machine](../integration/learn.py) and [privacy checks](../tests/test_private.py) |
-| 8 | Replace demonstrated values with named inputs | [Repeated tasks and password handling](../tests/test_record.py) |
-| 9 | Transfer text inserts and propose reversible draft deletion mappings | [Admin demo](../integration/admin_transfer.py) and [transfer lab](transfer.md) |
-| 10 | Flag missing evidence, duplicate rows, changed values and late writes | [Browser and database checks](../tests/test_replay.py) |
-| 11 | Run selected trials with networking disabled | [Docker runner](../integration/offline.sh) for synthetic insert and deletion trials |
-| 12 | Independently check stored effects and restoration | [App checks](../integration/check.py) and Django ORM assertion |
-| 13 | Repair renamed labels, relocated or collapsed fields and column mappings | [Route tests](../tests/test_replay.py) and [assignment checks](../tests/test_skills.py) |
+Each step is measured against the rule set for it, not against what its tests cover.
+
+| Step | Done when | Status | What is true today |
+| --- | --- | --- | --- |
+| 7 | A different recording produces a different skill | Partial | Holds for [five recordings on Invoice Machine](../integration/learn.py), with [private values hidden](../tests/test_private.py). All were scripted. No person has recorded a task |
+| 8 | Three different actions work, with no expected result written for any of them | Not done | A skill holds steps and [named inputs](../tests/test_record.py). It holds no expected result. Email edits and draft deletion are written by hand in `change.py` |
+| 9 | An AI performs the task in a new app, compared with name matching and with the same AI without the skill | Not done | Words are matched against a fixed list. Nothing uses an AI to operate a screen. [One framework pair](../integration/admin_transfer.py) works. The blind trial completed 0 of 3 tasks |
+| 10 | Catches a wrong record, duplicate, changed value, late change, extra email and an AI that did nothing, among many records | Partial | Each is caught on [made-up databases](../tests/test_monitor.py). Not yet shown on a real app |
+| 11 | The whole app runs isolated, with only the test mail server in reach | Partial | [Offline trials](../integration/offline.sh) block the internet and host writes for made-up apps. No real app has run inside |
+| 12 | Every transferred task gets a verdict, and missing evidence is never a match | Partial | Holds for [the checks that exist](../integration/check.py). Few kinds of task can be transferred |
+| 13 | Retries in a fresh sandbox, with a limit, and saves what worked | Partial | [Renamed and moved fields](../tests/test_replay.py) are handled from the same fixed word list. There is no retry |
 
 The automatic path supports one inserted row of directly stored text fields,
 a similar sequence of links and buttons, English labels, and one level of native
