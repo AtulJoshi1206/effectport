@@ -140,9 +140,13 @@ A known mismatch takes priority over missing evidence. Both appear in the report
 
 Snapshots scan and hold all included rows in memory. Use small isolated databases without concurrent writers. Net counts cannot verify amounts, draft status, transient writes, delayed jobs or direct network calls. A match alone cannot establish that a live action is safe.
 
+## Release candidate and playground
+
+[Run the local playground and benchmarks](https://github.com/AtulJoshi1206/effectport/blob/main/docs/phase4.md) or read the [operations guide](https://github.com/AtulJoshi1206/effectport/blob/main/docs/operations.md) for counter plugins, multi-item totals, rollout and rollback. The release candidate on this branch includes experimental browser automation. Use disposable fixtures for every workflow trial.
+
 ## Research roadmap
 
-1. Extend field checks to multi-item totals and currency rounding.
+1. Extend pre-tax totals to discounts and app-specific tax rules.
 2. Test a third, unfamiliar app. Include duplicate invoices, different tax rules and delayed notifications.
 3. Compare transfer against starting from scratch on identical tasks. Publish wrong approvals, unnecessary blocks, unknowns, task success, time and total model cost including setup.
 
