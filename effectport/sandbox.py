@@ -51,10 +51,24 @@ def available():
     if sys.platform.startswith("linux"):
         if not shutil.which("bwrap"):
             return "bubblewrap is not installed"
-        tried = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--unshare-net", "--unshare-user", "true"],
-                               capture_output=True, text=True)
+        tried = subprocess.run([*_isolated(), "true"], capture_output=True, text=True)
         return True if tried.returncode == 0 else f"bubblewrap is not allowed to isolate: {tried.stderr.strip()[:200]}"
     return f"{sys.platform} is not supported"
+
+
+def _isolated():
+    """The start of every bubblewrap command. Nothing of the host is writable and no network exists.
+
+    Devices are listed one by one. Its own `--dev` adds a second user namespace, and
+    there the permission to give the mail server an address is lost.
+    """
+    command = ["bwrap", "--unshare-all", "--unshare-user", "--die-with-parent", "--new-session", "--cap-add", "CAP_NET_ADMIN",
+               "--ro-bind", "/", "/", "--proc", "/proc", "--tmpfs", "/dev", "--dir", "/dev/shm"]
+    for device in ("null", "zero", "full", "random", "urandom", "tty"):
+        command += ["--dev-bind-try", f"/dev/{device}", f"/dev/{device}"]
+    for name, target in (("fd", ""), ("stdin", "/0"), ("stdout", "/1"), ("stderr", "/2")):
+        command += ["--symlink", f"/proc/self/fd{target}", f"/dev/{name}"]
+    return command
 
 
 @lru_cache(maxsize=1)
@@ -64,8 +78,7 @@ def _mail_address():
     Some apps refuse one on loopback, so it gets a private address if the system lets the
     sandbox add one. Ubuntu's own profile for bubblewrap does not.
     """
-    tried = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--unshare-all", "--unshare-user", "--cap-add", "CAP_NET_ADMIN",
-                            sys.executable, str(Path(__file__).with_name("relay.py")), "--try-address", MAIL_HOST],
+    tried = subprocess.run([*_isolated(), sys.executable, str(Path(__file__).with_name("relay.py")), "--try-address", MAIL_HOST],
                            capture_output=True)
     return MAIL_HOST if tried.returncode == 0 else "127.0.0.1"
 
@@ -143,8 +156,7 @@ class Sandbox:
         python, relay = Path(sys.executable), Path(__file__).with_name("relay.py").resolve()
         seen = seen | _programs(str(python), self.path)
         base = Path(sys.base_prefix).resolve()
-        arguments = ["bwrap", "--unshare-all", "--unshare-user", "--die-with-parent", "--new-session",
-                     "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--cap-add", "CAP_NET_ADMIN"]
+        arguments = _isolated()
         for hidden in {"/home", "/root", "/tmp", "/var/tmp", "/run", "/mnt", "/media", str(Path.home())}:
             if Path(hidden).is_dir():
                 arguments += ["--tmpfs", hidden]
