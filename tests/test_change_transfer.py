@@ -6,7 +6,7 @@ from effectport.record import Recorder
 from effectport.screen import StepError, browser
 from test_record import needs_browser
 import test_record
-from toy import NAMES, Server
+from toy import NAMES, REVIEWED_LOGS, Server
 
 
 def record(act):
@@ -40,7 +40,7 @@ class ChangeTransfer(unittest.TestCase):
                 app.mail = lambda: 0
             return app
         return transfer_change(source, factory, identity=identity, value=value,
-                               ignore=("audit_log",), wait=0.2)
+                               ignore=REVIEWED_LOGS, wait=0.2)
 
     def test_only_target_email(self):
         def check(**options):

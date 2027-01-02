@@ -243,6 +243,12 @@ class Toy(BaseHTTPRequestHandler):
             <button name=then value=send>Save and send</button></form>""")
 
 
+# Only this synthetic fixture duplicates its audit path into this FTS5 index.
+# Keep the exact list here. New virtual tables must still produce unknown.
+REVIEWED_LOGS = ("audit_log", "search", "search_config", "search_content",
+                 "search_data", "search_docsize", "search_idx")
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -262,6 +268,11 @@ class Server(ThreadingHTTPServer):
     def __exit__(self, *error):
         self.shutdown()
         self.server_close()
+        if error[0] is None:
+            with closing(sqlite3.connect(self.db)) as db:
+                paths = db.execute("SELECT action FROM audit_log ORDER BY rowid").fetchall()
+                if paths != db.execute("SELECT text FROM search ORDER BY rowid").fetchall():
+                    raise AssertionError("The search index must mirror only the audit log")
 
 
 if __name__ == "__main__":
