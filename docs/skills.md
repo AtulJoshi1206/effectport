@@ -19,7 +19,17 @@ The recording holds:
 - **Changes.** Every record the task added, changed or removed, before and after.
 - **Linked records**, such as the client an invoice belongs to, and which columns hold one of a few values, such as a status.
 
-The browser uses a restrictive proxy. This does not isolate the server. The recorder omits password field text, but database changes and other inputs may contain secrets. Other typed values and the changed records are kept in the file, so read it before sharing it.
+The browser uses a restrictive proxy. This does not isolate the server. 
+
+**Private values are hidden before the file is written.** That covers:
+
+- Text typed in password, one-time-code and card fields, wherever else it turns up.
+- Columns and fields named for a secret, such as `password_hash`, `api_key` or `session_token`.
+- Values shaped like one: password hashes, private keys, common API tokens and card numbers.
+
+A hidden value reads `[hidden]`, or `[hidden, changed]` if the task changed it. Checking one gives `unknown`. Only you can read the file.
+
+This cannot recognise everything. Names, email addresses and other personal details are kept, because the skill is learned from them. **Use made-up data, and read the file before sharing it.**
 
 ## Turn it into a skill
 
