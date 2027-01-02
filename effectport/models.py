@@ -21,3 +21,17 @@ def embedding_ranker(embed, *, cache_size=512):
         return sorted(names, key=score, reverse=True)
 
     return rank
+
+
+def openai_ranker(client, *, model, cache_size=512):
+    """Build a schema ranker from a caller-owned synchronous OpenAI client."""
+    def embed(text):
+        return client.embeddings.create(model=model, input=text).data[0].embedding
+    return embedding_ranker(embed, cache_size=cache_size)
+
+
+def gemini_ranker(client, *, model, cache_size=512):
+    """Build a schema ranker from a caller-owned synchronous google-genai client."""
+    def embed(text):
+        return client.models.embed_content(model=model, contents=text).embeddings[0].values
+    return embedding_ranker(embed, cache_size=cache_size)
