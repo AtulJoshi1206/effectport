@@ -21,11 +21,11 @@ def moment(value):
 def clock(before, after, column=""):
     """Whether a change only moves a "last changed" time forward.
 
-    The column must be named for it. Any other time that moves, such as a due date,
-    carries meaning. So does a time that appears where there was none, such as a
-    deletion date, unless the column is named for edits.
+    The whole name must say so, as updated_at or last_modified do. A name that says more,
+    such as last_reminder_sent_at or price_updated_at, records something that happened.
     """
-    if not re.search(r"updat|modif|edit|(^|_)last_|changed", column, re.I):
+    words = re.sub(r"([a-z])([A-Z])", r"\1_\2", column).lower()
+    if not re.fullmatch(r"(date_)?(last_)?(updated?|modified|edited|changed)(_(at|on|time|date|datetime|timestamp|ts|utc))*", words):
         return False
     old, new = moment(before), moment(after)
     return new is not None and (before is None or (old is not None and new >= old))
