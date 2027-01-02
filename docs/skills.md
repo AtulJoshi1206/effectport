@@ -51,9 +51,50 @@ print(skill.describe())
 
 Each typed value becomes an input named after the column that stored it. A record you picked from a list becomes an input too, named by the values that were visible in its row.
 
+## What the skill expects
+
+`learn` also works out what the task leads to. It asks where each stored value came from: an input, two inputs multiplied, a link to the record you chose, a status that was on screen, or a date that was set.
+
+```python
+print(skill.outcome())
+```
+
+```text
+Adds 1 record in clients: clients.business_name {clients.business_name}, clients.email {clients.email}.
+Sends no email. Nothing else changes.
+```
+
+Read it before relying on it. One demonstration cannot show every rule. Changes that nothing explains, such as new ids and default values, are listed in `skill.unexplained` and are not checked.
+
+## Judge a run
+
+```python
+from effectport.changes import read
+from effectport.mailbox import Mailbox
+from effectport.verify import verify
+
+before = read("app.db")
+...  # someone or something does the task
+result = verify(skill, {"clients.business_name": "Fern Optics", "clients.email": "desk@fern.example"},
+                before, read("app.db"), mail=mail())
+print(result.verdict, result.reasons())
+```
+
+Only the database and the mail count are read. Nobody's claim about the run is used.
+
+| Verdict | Meaning |
+| --- | --- |
+| `match` | Everything expected happened to the right record, and nothing else changed |
+| `mismatch` | A difference, named with what was expected and what was found |
+| `unknown` | No difference was seen, but some evidence is missing |
+
+`Mailbox` is a local server that never passes mail on. Its count stays unknown until the app delivers one message through `mailbox.prove(...)`. Otherwise an app that never could send mail would look like one that chose not to.
+
 ## Limits
 
 - Frames and closed shadow roots are not read. Dragging, drawing and file uploads are not recorded.
 - Browser confirm boxes are dismissed by default. Disposable test fixtures can opt in with Recorder(page, db, accept_confirmations=True).
 - A value shorter than four letters in a picked row is not used to identify it.
 - SQLite only.
+- A record in a state that was not demonstrated gives `unknown`. A skill shown on a draft says nothing about a sent invoice.
+- Columns of a new record that the skill does not mention are not checked. The list is in `skill.unexplained`.

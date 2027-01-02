@@ -1,7 +1,8 @@
-"""Record four tasks on Invoice Machine and check what is learned from them.
+"""Record four tasks on Invoice Machine, then judge a second run of each with other values.
 
 Usage: python integration/learn.py <folder holding the app checkouts> [folder for the recordings]
 """
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,8 +11,11 @@ from time import perf_counter
 
 import apps
 import demonstrations
+from effectport.changes import read
+from effectport.mailbox import Mailbox
 from effectport.record import Recorder, Recording
 from effectport.skill import learn
+from effectport.verify import verify
 
 TASKS = {
     "add client": ("add_client", "Northgate Pottery", "hello@northgate.example"),
@@ -21,23 +25,59 @@ TASKS = {
     "delete draft": ("delete_draft", "20270101-88"),
 }
 
+# The same tasks with other values, as the demonstration needs them and as the skill names them.
+AGAIN = {
+    "add client": (("Fern Optics", "desk@fern.example"),
+                   {"clients.business_name": "Fern Optics", "clients.email": "desk@fern.example"}),
+    "change email": (("Cobalt Dental", "new@cobalt.example"),
+                     {"clients.business_name": "Cobalt Dental", "clients.email": "new@cobalt.example"}),
+    "create draft": (("Tide Studio", "Paint van", "4", "210.50"),
+                     {"clients.business_name": "Tide Studio", "invoice_items.description": "Paint van",
+                      "invoice_items.quantity": "4", "invoice_items.unit_price": "210.50"}),
+    "delete draft": ((), {}),
+}
 
-def newest_draft(db):
+
+def draft(db, place):
+    """The number of a recent draft. Numbers start with the day, so they cannot be written down here."""
     import sqlite3
     with sqlite3.connect(f"{Path(db).as_uri()}?mode=ro", uri=True) as con:
-        return con.execute("SELECT invoice_number FROM invoices WHERE status='draft' ORDER BY id DESC").fetchone()[0]
+        return con.execute("SELECT invoice_number FROM invoices WHERE status='draft' ORDER BY id DESC "
+                           "LIMIT 1 OFFSET ?", (place,)).fetchone()[0]
 
 
 def record(code, filled, folder, title, *, wrap=()):
     task, *values = TASKS[title]
     with apps.signed_in("machine", code, filled, Path(folder) / title, wrap=wrap) as (page, db):
         if task == "delete_draft":
-            values = [newest_draft(db)]
+            values = [draft(db, 0)]
         recorder = Recorder(page, db)
         recorder.screen.open("/dashboard")
         recorder.start()
         getattr(demonstrations, task)(page, *values)
         return recorder.stop()
+
+
+def again(code, filled, folder, title, skill, *, wrap=()):
+    """Do a task with other values and judge it by what was learned from the first run."""
+    values, inputs = AGAIN[title]
+    host = os.getenv("EFFECTPORT_BIND")  # Invoice Machine refuses a mail server on loopback.
+    with Mailbox(host or "127.0.0.1") as mail, apps.signed_in(
+            "machine", code, filled, Path(folder) / f"{title} again", wrap=wrap, mail=mail if host else None) as (page, db):
+        if title == "delete draft":
+            values = [draft(db, 1)]
+            inputs = {"invoices.invoice_number": values[0]}
+        page.goto("/dashboard")
+        before, sent = read(db), mail()
+        getattr(demonstrations, TASKS[title][0])(page, *values)
+        page.wait_for_timeout(1500)
+        after = read(db)
+        count = None if sent is None else mail() - sent
+    result = verify(skill, inputs, before, after, mail=count)
+    name = list(inputs)[-1]
+    other = "1" if "price" in name else "someone else"
+    return result, verify(skill, {**inputs, name: other}, before, after, mail=count), verify(
+        skill, inputs, before, before, mail=count), host
 
 
 def main():
@@ -67,7 +107,18 @@ def main():
         typed = {value for task, *values in TASKS.values() for value in values if len(value) > 3}
         if any(value in str(skill.steps) for skill in skills.values() for value in typed):
             raise AssertionError("A demonstrated value was left in the steps")
-        print("\nSame task, other values: same skill. Different tasks: different skills.")
+        print("\nSame task, other values: same skill. Different tasks: different skills.\n")
+        with ThreadPoolExecutor(2) as pool:
+            judged = pool.map(lambda title: again(root / "machine", filled, work, title, skills[title]), AGAIN)
+            for title, (right, other, nothing, measured) in zip(AGAIN, judged):
+                print(title, "expects:", skills[title].outcome().replace("\n", " "))
+                print(f"  done with other values: {right.verdict} {right.reasons()}")
+                print(f"  asked for something else: {other.verdict} {other.reasons()}")
+                print(f"  nothing was done: {nothing.verdict} {nothing.reasons()}", flush=True)
+                gaps = () if measured else ("smtp.added",)
+                if (right.report.changed, right.report.unexpected, right.report.unknown) != ((), (), gaps) \
+                        or other.verdict != "mismatch" or nothing.verdict != "mismatch":
+                    raise AssertionError(title)
 
 
 if __name__ == "__main__":

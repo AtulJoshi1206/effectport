@@ -1,4 +1,6 @@
 """Row-level changes between two reads of a SQLite database."""
+import re
+import sqlite3
 from ._sqlite import reader
 from contextlib import closing
 from dataclasses import dataclass
@@ -40,14 +42,23 @@ class State(dict):
         super().__init__()
         self.links = {}
         self.derived = ()
+        self.search = {}  # Rows of full-text indexes, or None for one that cannot be read.
 
 
 def _quote(name):
     return '"' + name.replace('"', '""') + '"'
 
 
+def _index(con, name):
+    """An index usually repeats text kept elsewhere. Reading it shows whether that is all it holds."""
+    try:
+        return {row[0]: tuple(row[1:]) for row in con.execute(f"SELECT rowid, * FROM {_quote(name)}")}
+    except sqlite3.Error:
+        return None
+
+
 def read(db):
-    """Read every table in one transaction. Search indexes are listed, not read."""
+    """Read every table in one transaction. Virtual tables are listed apart from the others."""
     state = State()
     uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
     with closing(reader(uri, timeout=10)) as con:
@@ -61,8 +72,12 @@ def read(db):
         skipped = ({name for name, kind in kinds.items() if kind in {"virtual", "shadow"}}
                    if kinds else virtual | shadow)
         state.derived = tuple(name for name, _ in found if name in skipped)
-        for name, _ in found:
+        for name, sql in found:
             if name in state.derived:
+                # An index declared without content gives back empty rows, which show nothing.
+                if name in virtual and re.search(r"USING\s+fts", sql, re.I) \
+                        and not re.search(r"""content\s*=\s*(''|"")""", sql, re.I):
+                    state.search[name] = _index(con, name)
                 continue
             info = con.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
             keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
@@ -91,7 +106,48 @@ def read(db):
                 state[name][key] = record
             state.links[name] = {
                 row[3]: (row[2], row[4]) for row in con.execute(f"PRAGMA foreign_key_list({_quote(name)})")}
+    _infer_links(state)
     return state
+
+
+def _infer_links(state):
+    """Find links that are used but not declared, such as customer_id without a foreign key.
+
+    The column must be named after the other table, and every value must be a key there.
+    """
+    stem = lambda name: re.sub(r"(ies|es|s)$", "", name.lower())  # noqa: E731
+    for table, rows in state.items():
+        for column in next(iter(rows.values()), ()):
+            base = re.sub(r"_?(id|uuid|ref|key)$", "", column.lower())
+            if not base or base == column.lower() or column in state.links[table]:
+                continue
+            used = {row[column] for row in rows.values()} - {None}
+            for other, records in state.items():
+                if other != table and used and stem(other) in (stem(base), stem(base) + "y") \
+                        and used <= {key[0] for key in records if len(key) == 1}:
+                    state.links[table][column] = (other, None)
+
+
+def linked(state, table, key, row, other):
+    """Records of another table this record points to, or that point to it."""
+    if other == table:
+        return [(key, row)]
+    for column, (owner, target) in state.links.get(table, {}).items():
+        if owner == other:
+            if row.get(column) is None:
+                return []
+            direct = state.get(other, {}).get((row[column],))
+            if direct is not None and (not target or direct.get(target) == row[column]):
+                return [((row[column],), direct)]
+            return [(found, parent) for found, parent in state.get(other, {}).items()
+                    if target and parent.get(target) == row[column]]
+    found = []
+    for column, (owner, target) in state.links.get(other, {}).items():
+        if owner == table:
+            wanted = row.get(target) if target else key[0]
+            found += [(name, child) for name, child in state.get(other, {}).items()
+                      if child.get(column) is not None and child[column] == wanted]
+    return found
 
 
 def diff(before, after):

@@ -57,8 +57,10 @@ class ChangeTests(unittest.TestCase):
 
     def test_search_index_is_listed_not_read(self):
         self.assertEqual(self.changes("INSERT INTO find VALUES('hello')"), [])
-        self.assertIn("find", read(self.db).derived)
-        self.assertIn("find_content", read(self.db).derived)
+        state = read(self.db)
+        self.assertIn("find", state.derived)
+        self.assertNotIn("find_content", state)
+        self.assertEqual(list(state.search["find"].values()), [("hello",)])
 
     def test_new_and_dropped_tables(self):
         self.assertEqual(self.changes("DROP TABLE notes; CREATE TABLE more(id)"),

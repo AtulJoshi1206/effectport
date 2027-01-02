@@ -39,14 +39,13 @@ class Api:
     def __init__(self, origin, headers=None):
         self.origin, self.headers, self.jar = origin, {"Origin": origin, **(headers or {})}, CookieJar()
         self.open = build_opener(ProxyHandler({}), HTTPCookieProcessor(self.jar)).open
-        self.calls = 0
+        self.calls, self.spread = 0, False
 
     def __call__(self, method, path, data=None):
         body = None if data is None else json.dumps(data).encode()
-        # Invoice Machine allows 30 new clients an hour per address. Its recipe
-        # trusts this header, so each request can count as its own address.
-        self.calls += 1
-        self.headers["X-Forwarded-For"] = f"10.0.{self.calls // 250}.{self.calls % 250 + 1}"
+        if self.spread:
+            self.calls += 1
+            self.headers["X-Forwarded-For"] = f"10.0.{self.calls // 250}.{self.calls % 250 + 1}"
         request = Request(self.origin + path, body, {"Content-Type": "application/json", **self.headers},
                           method=method)
         try:
@@ -68,6 +67,9 @@ class Api:
 
 
 def fill_machine(api):
+    # It allows 30 new clients an hour per address. Its recipe trusts a proxy's
+    # header, so each request here can count as its own address.
+    api.spread = True
     api("POST", "/api/auth/setup", dict(username="owner", password=PASSWORD))
     api.headers["X-CSRF-Token"] = api("GET", "/api/auth/status")["csrf_token"]
     api("PUT", "/api/profile", dict(name="Rosa Lind", business_name="Lind Studio", email="me@lind-studio.example"))
@@ -118,6 +120,28 @@ def fill_node(api):
 FILL = {"machine": fill_machine, "ink": fill_ink, "node": fill_node}
 
 
+def mail_machine(api, mail):
+    """It keeps its mail server in the database and refuses loopback addresses."""
+    api.headers["X-CSRF-Token"] = api("GET", "/api/auth/status")["csrf_token"]
+    api("PUT", "/api/settings/smtp", dict(smtp_enabled=True, smtp_host=mail.host, smtp_port=mail.port,
+                                          smtp_from_email="me@lind-studio.example", smtp_use_tls=False))
+    sent = next(row for row in api("GET", "/api/invoices") if row["status"] == "sent")
+    api("POST", f"/api/invoices/{sent['id']}/send-email", dict(
+        recipient_email="check@example.test", subject="Check", body="Check"))
+
+
+def mail_ink(api, mail):
+    api("POST", "/api/v1/settings/test-email", dict(to="check@example.test"))
+
+
+def mail_node(api, mail):
+    api("POST", "/api/v1/email/test", dict(to="check@example.test"))
+
+
+# One message from each app, to prove that its mail reaches the test server.
+SEND = {"machine": mail_machine, "ink": mail_ink, "node": mail_node}
+
+
 def recipe(name):
     return json.loads((RECIPES / f"{name}.json").read_text(encoding="utf-8"))
 
@@ -143,14 +167,15 @@ def ready(origin, path, process, limit=40):
 
 
 @contextmanager
-def launch(name, code, data, *, port=None, wrap=(), log=None):
+def launch(name, code, data, *, port=None, wrap=(), log=None, mail=None):
     """Run one app on a local port with its data in the given folder."""
     plan, data = recipe(name), Path(data).resolve()
     port = port or free_port()
     origin = f"http://127.0.0.1:{port}"
-    fill = lambda text: text.format(port=port, data=data, origin=origin, password=PASSWORD)  # noqa: E731
+    fill = lambda text: text.format(port=port, data=data, origin=origin, password=PASSWORD,  # noqa: E731
+                                    mail_host=mail and mail.host, mail_port=mail and mail.port)
     env = {"PATH": os.environ["PATH"], "HOME": str(data), "TMPDIR": str(data),
-           **{key: fill(text) for key, text in plan["env"].items()}}
+           **{key: fill(text) for key, text in plan["env"].items() if mail or "{mail" not in text}}
     with open(log or data / "app.log", "ab") as out:
         for command in plan.get("prepare", []):
             subprocess.run([*wrap, *map(fill, command)], cwd=code, env=env, stdout=out, stderr=out,
@@ -178,12 +203,16 @@ def seed(name, code, folder, *, wrap=()):
 
 
 @contextmanager
-def signed_in(name, code, filled, folder, *, wrap=()):
+def signed_in(name, code, filled, folder, *, wrap=(), mail=None):
     """Start an app on its own copy of filled data and open a signed-in page."""
     from effectport.screen import browser
 
     shutil.copytree(filled, folder)
-    with launch(name, code, folder, wrap=wrap) as (origin, db):
+    with launch(name, code, folder, wrap=wrap, mail=mail) as (origin, db):
         session = json.loads((Path(folder) / "session.json").read_text(encoding="utf-8"))
+        if mail:
+            api = Api(origin, {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in session["cookies"])})
+            if not mail.prove(lambda: SEND[name](api, mail)):
+                print(f"{name}: mail stays unknown. {mail.problem[:200]}", flush=True)
         with browser(origin, storage=session) as page:
             yield page, db
