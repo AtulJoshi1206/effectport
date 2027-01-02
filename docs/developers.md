@@ -79,3 +79,13 @@ yield None. They read controls inside the supplied window and have no click API.
 | Linux | `gtk_labels(window, {"state":"status"})` | PyGObject with GTK 3 |
 
 See [live platform tests](../integration/native.py) for the exact widget types.
+
+## Skipped tables
+
+Recordings and verification reports name unobserved virtual and shadow tables in
+`skipped`, including names present in only one snapshot. Even a successful insert
+is unknown if any skipped name is unreviewed. A known wrong write still wins.
+Inspect each name before passing an explicit list to the Python `ignore` argument
+or the operator's MCP contract `ignore` array. Ignoring a table excludes its
+writes from review. Never ignore a real outbox just to obtain a match. Legacy
+recordings loaded without coverage information need a fresh recording.

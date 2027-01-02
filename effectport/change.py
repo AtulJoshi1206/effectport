@@ -7,6 +7,8 @@ from .screen import StepError
 
 
 def _intent(source, ignore):
+    if set(source.skipped).difference(ignore):
+        raise ValueError("Review skipped source tables first")
     changes = [c for c in source.changes if c["table"] not in ignore]
     if (len(changes) != 1 or changes[0]["op"] != "update"
             or type(source.mail) is not int or source.mail != 0
@@ -112,4 +114,4 @@ def transfer_change(source, factory, *, identity, value=None, ignore=(), wait=0.
             actual["absent"] = (target.count() == 0 if page.url == listing
                                 and page.get_by_role("table").count() == 1 else None)
         from .observe import Effects
-        return compare(expected, Effects(actual, ignored=ignore))
+        return compare(expected, Effects(actual, ignored=ignore)).coverage(evidence.skipped)

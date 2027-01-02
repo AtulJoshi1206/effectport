@@ -19,6 +19,8 @@ class Trial:
 
 
 def _contract(source, values, ignored):
+    if set(source.skipped).difference(ignored):
+        raise ValueError("Review skipped source tables first")
     changes = [c for c in source.changes if c["table"] not in ignored]
     if len(changes) != 1 or changes[0]["op"] != "add" or type(source.mail) is not int or source.mail != 0:
         raise ValueError("Demonstrate one insert with measured zero mail")
@@ -47,6 +49,9 @@ def _contract(source, values, ignored):
 
 def verify_insert(recording, table, fields, *, ignore=()):
     """Check target evidence against required column values and zero mail."""
+    if isinstance(ignore, str):
+        raise ValueError("Use a collection of reviewed table names")
+    ignore = tuple(ignore)
     if not fields or table in ignore:
         raise ValueError("Require fields on a monitored table")
     rows = []
@@ -65,7 +70,8 @@ def verify_insert(recording, table, fields, *, ignore=()):
             expected["field." + key] = value
             observed["field." + key] = rows[0].get(key)
     result = compare(expected, observed)
-    return Report(result.changed, tuple(sorted(extra)), result.unknown, tuple(sorted(ignore)))
+    report = Report(result.changed, tuple(sorted(extra)), result.unknown)
+    return report.coverage(recording.skipped, ignore)
 
 
 def replay_insert(source, factory, values, *, table, columns, aliases=None,

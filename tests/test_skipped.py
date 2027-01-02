@@ -53,3 +53,20 @@ class SkippedTests(unittest.TestCase):
         self.insert()
         self.con.execute("DROP TABLE outbox")
         self.assertEqual(watch.finish_check(ticket)["verdict"], "unknown")
+
+    def test_reviewed_exclusions_and_cli(self):
+        from effectport.changes import read
+        from effectport.tools import check_insert
+        names = list(read(self.path).derived)
+        watch = Monitor(self.path, dict(self.goal, ignore=names))
+        ticket = watch.begin_check("save")
+        self.insert()
+        result = watch.finish_check(ticket)
+        self.assertEqual(result["verdict"], "match")
+        self.assertEqual(set(result["skipped"]), set(result["ignored"]))
+        with self.assertRaises(ValueError):
+            Monitor(self.path, dict(self.goal, ignore=["docs"]))
+        supplied = dict(mail=0, skipped=names, changes=[
+            dict(table="docs", op="add", after={"name":"demo"})])
+        self.assertEqual(check_insert(dict(table="docs",fields={"name":"demo"}),
+                                      supplied)["verdict"], "unknown")
