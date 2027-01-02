@@ -15,6 +15,9 @@ SIDES = {"add": ("after",), "remove": ("before",), "update": ("before", "after")
 MOST = 6  # Expected changes in one contract. Pairing them tries every order.
 
 
+ANY = object()  # In a contract: a field that was empty and now holds something, such as a date.
+
+
 def _plain(value):
     """A stored value as a contract can write it. SQLite keeps 375 as 375.0 in a REAL column."""
     if isinstance(value, float):
@@ -69,7 +72,9 @@ class Monitor:
         if not isinstance(effect["table"], str) or not effect["table"].strip():
             raise ValueError("Missing table or action")
         for side in SIDES[op]:
-            compare(effect[side], {})
+            if not isinstance(effect[side], dict):
+                raise ValueError("Provide a mapping of field names")
+            compare({name: True if value is ANY else value for name, value in effect[side].items()}, {})
         return {**effect, **{side: dict(effect[side]) for side in SIDES[op]}}
 
     def begin_check(self, action: str) -> str:
@@ -86,6 +91,11 @@ class Monitor:
 
     def finish_check(self, id: str) -> dict:
         """Consume an ID and compare independently observed database changes and email."""
+        result = self.judge(id)[0]
+        return {"verdict": result.verdict, **asdict(result)}
+
+    def judge(self, id):
+        """The report, with what was expected, what was found and every change. Not for the AI to see."""
         with self.lock:
             if not self.pending or self.pending[0] != id:
                 raise ValueError("Invalid or consumed ID")
@@ -96,10 +106,8 @@ class Monitor:
             try:
                 after = read(self.db)
             except (OSError, sqlite3.Error, ValueError):
-                result = compare({"database": True}, {}).coverage(before.derived, self.ignore)
-            else:
-                result = self._report(before, after, self._messages(sent))
-            return {"verdict": result.verdict, **asdict(result)}
+                return compare({"database": True}, {}).coverage(before.derived, self.ignore), {"database": True}, {}, []
+            return self._report(before, after, self._messages(sent))
 
     def _messages(self, start):
         """Messages since the start. None arriving is evidence only if one has arrived before."""
@@ -133,7 +141,7 @@ class Monitor:
             expected["mail"], actual["mail"] = self.sends, messages
         report = compare(expected, actual).coverage(before.derived + after.derived, self.ignore)
         # Listed with the exclusions, so nothing that was set aside goes unseen.
-        return report.coverage((), routine)
+        return report.coverage((), routine), expected, actual, changes
 
     def _times(self, change):
         """Columns of an update that only record when it happened, unless a contract names them."""
@@ -147,7 +155,7 @@ class Monitor:
         """How well a change fits an effect, to pair several of each."""
         if (effect["table"], effect["op"]) != (change.table, change.op):
             return 0
-        return 1 + sum(_plain((getattr(change, side) or {}).get(name)) == value
+        return 1 + sum(value is ANY or _plain((getattr(change, side) or {}).get(name)) == value
                        for side in SIDES[effect["op"]] for name, value in effect[side].items())
 
     def _compare(self, effect, change, label, expected, actual):
@@ -156,6 +164,12 @@ class Monitor:
         for side in SIDES[effect["op"]]:
             row = getattr(change, side) or {}
             for name, value in effect[side].items():
+                if value is ANY:
+                    was = (change.before or {}).get(name) if side == "after" else None
+                    expected[f"{label}{side}.{name}"] = True
+                    actual[f"{label}{side}.{name}"] = None if name not in row else (
+                        row[name] not in (None, "", 0) and was in (None, "", 0))
+                    continue
                 expected[f"{label}{side}.{name}"] = value
                 actual[f"{label}{side}.{name}"] = _plain(row.get(name))
         if change.op == effect["op"] == "update":

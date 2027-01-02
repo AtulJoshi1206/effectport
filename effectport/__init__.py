@@ -1,4 +1,6 @@
 """Public EffectPort API."""
+from .expect import ANY, added, changed, expect, removed
+from .mailbox import Mailbox
 from .core import Action, Report, compare
 from .observe import snapshot
 from .observe import diff, observe

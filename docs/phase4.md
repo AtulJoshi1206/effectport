@@ -1,7 +1,7 @@
 # Phase 4 · distribution and validation
 
 The previous guide ends at step 20. This checklist groups the distribution
-work by deliverable. The release candidate is staged separately from publication.
+work by deliverable. The alpha is staged separately from publication.
 
 | Step | Deliverable | Reproduce |
 | --- | --- | --- |
