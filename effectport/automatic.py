@@ -1,5 +1,7 @@
 """Discover a text-insert route from schema and visible controls before writing."""
 from functools import lru_cache
+import json
+from pathlib import Path
 import re
 
 from .replay import _contract, _fixture, verify_insert, Trial
@@ -69,6 +71,41 @@ def _controls(page, role):
     })""")
 
 
+def _reveal(page, query, visible):
+    """Only open a native disclosure containing a unique matching text field."""
+    hidden = page.locator("details:not([open]) input")
+    candidates = hidden.evaluate_all("""nodes => nodes.map(node => {
+        const info = window.__effectport.describe(node);
+        if (info.role !== 'textbox' || info.secret || info.disabled) return '';
+        return info.name;
+    })""")
+    label = _choose(query, visible + candidates)
+    if label in candidates:
+        section = hidden.nth(candidates.index(label)).locator("xpath=ancestor::details[1]")
+        summary = section.locator(":scope > summary")
+        if summary.count() != 1 or not summary.is_visible():
+            raise StepError("Cannot reveal hidden field")
+        summary.click()
+        return _choose(query, _controls(page, "textbox"))
+    return label
+
+
+def save_route(trial, path):
+    """Create a new label file only for a verified trial. Never overwrite a prior result."""
+    if trial.report.verdict != "match" or not trial.route:
+        raise ValueError("No verified route")
+    with Path(path).open("x", encoding="utf8") as out:
+        json.dump(list(trial.route), out)
+
+
+def load_route(path):
+    labels = json.loads(Path(path).read_text(encoding="utf8"))
+    if not isinstance(labels, list) or not labels or not all(
+            isinstance(label, str) and label.strip() for label in labels):
+        raise ValueError("Invalid route")
+    return tuple(labels)
+
+
 def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
     """Infer one insert in a disposable app. Return a route only after verification."""
     steps = _contract(source, values, ignore)
@@ -92,7 +129,7 @@ def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
             query = step["name"]
             if click and step["role"] == "link" and _words(query) == {"create"}:
                 query += " " + fields[0].split(".", 1)[0]
-            label = _choose(query, names, click=click)
+            label = _choose(query, names, click=True) if click else _reveal(page, query, names)
             # A previously verified label must never override new ambiguity.
             if route and route[i] in names and label != route[i]:
                 raise StepError("Previous control conflicts with current evidence")
