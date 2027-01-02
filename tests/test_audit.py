@@ -52,3 +52,15 @@ class Evidence(unittest.TestCase):
         self.assertEqual(check_insert(goal, {"changes":None, "mail":1})["verdict"], "mismatch")
         self.assertEqual(check_insert(goal, {"changes":[], "mail":0, "claim":"success"})["verdict"], "mismatch")
         self.assertEqual(compare({"mail":0}, {}).verdict, "unknown")
+
+    def test_orphan_or_absent_item_table(self):
+        self.sql("""CREATE TABLE invoices(id, status, invoice_number, currency, total, deleted_at);
+            CREATE TABLE invoice_items(id, invoice_id);
+            INSERT INTO invoice_items VALUES(1,2);
+            INSERT INTO invoices VALUES(1,'draft','I','USD',120,NULL);""")
+        for setup in ["", "DROP TABLE invoice_items; UPDATE invoices SET deleted_at=NULL"]:
+            with self.subTest(setup=setup):
+                self.sql(setup)
+                report = App(self.db, "ink", count=lambda: 0, wait_seconds=0).check(
+                    "delete draft", lambda: self.sql("UPDATE invoices SET deleted_at='today'"))
+                self.assertEqual(report.verdict, "unknown")
