@@ -7,6 +7,8 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     # Ubuntu stops ordinary users from isolating programs. This runner is thrown away afterwards.
     command -v bwrap > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq bubblewrap > /dev/null; }
     sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+    # Its profile for bubblewrap also stops the sandbox from giving the mail server an address of its own.
+    sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2> /dev/null || true
 fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT

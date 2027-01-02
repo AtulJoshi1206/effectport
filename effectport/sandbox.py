@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 from tempfile import mkdtemp
 from time import monotonic, sleep
@@ -20,7 +21,7 @@ from urllib.request import ProxyHandler, build_opener
 
 from .relay import carry, from_file, to_file, to_port
 
-MAIL_HOST = "10.77.0.1"  # Exists only inside the Linux sandbox.
+MAIL_HOST = "10.77.0.1"  # Can exist only inside a Linux sandbox.
 MAC_RULES = """(version 1)
 (deny default)
 (import "system.sb")
@@ -54,6 +55,18 @@ def available():
                                capture_output=True, text=True)
         return True if tried.returncode == 0 else f"bubblewrap is not allowed to isolate: {tried.stderr.strip()[:200]}"
     return f"{sys.platform} is not supported"
+
+
+@lru_cache(maxsize=1)
+def _mail_address():
+    """Where the mail server appears inside a Linux sandbox.
+
+    Some apps refuse one on loopback, so it gets a private address if the system lets the
+    sandbox add one. Ubuntu's own profile for bubblewrap does not.
+    """
+    tried = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--unshare-all", "--unshare-user", "--cap-add", "CAP_NET_ADMIN",
+                            "ip", "addr", "add", f"{MAIL_HOST}/32", "dev", "lo"], capture_output=True)
+    return MAIL_HOST if tried.returncode == 0 else "127.0.0.1"
 
 
 def free_port():
@@ -92,7 +105,7 @@ class Sandbox:
         self.list_parents = list_parents
         self.linux = sys.platform.startswith("linux")
         # Where the app finds the test mail server.
-        self.mail_host, self.mail_port = (MAIL_HOST, 2525) if mail and self.linux else (
+        self.mail_host, self.mail_port = (_mail_address(), 2525) if mail and self.linux and available() is True else (
             (mail.host, mail.port) if mail else (None, None))
 
     def _filled(self, text):

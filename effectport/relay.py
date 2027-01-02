@@ -4,7 +4,6 @@ Runs inside the sandbox as `python relay.py '<json>' <command...>`. It opens one
 app's port, and one way out, to the test mail server. Nothing else leads anywhere.
 """
 import json
-import os
 import socket
 import subprocess
 import sys
@@ -75,10 +74,9 @@ def main():
     carry(from_file(plan["app"]), to_port("127.0.0.1", plan["port"]))
     if plan.get("mail"):
         host, port = plan["mail_at"]
-        # Some apps refuse a mail server on loopback, so it gets a private address in here.
-        subprocess.run(["ip", "addr", "add", f"{host}/32", "dev", "lo"], check=True, capture_output=True)
+        if not host.startswith("127."):
+            subprocess.run(["ip", "addr", "add", f"{host}/32", "dev", "lo"], check=True, capture_output=True)
         carry(socket.create_server((host, port)), to_file(plan["mail"]))
-    os.environ.pop("EFFECTPORT_PLAN", None)
     return subprocess.call(command)
 
 
