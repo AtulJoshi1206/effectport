@@ -86,13 +86,13 @@ class App:
         if name == "delete draft":
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
+            before = self._row(ids[0])
+            if before.get("status") != "draft" or before.get("deleted") is not None:
+                raise ValueError("Expected an active draft")
             items = next(k for k, v in self.tables.items() if v == "item")
             with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
                 quoted = items.replace('"', '""')
                 has_items = con.execute(f'SELECT 1 FROM "{quoted}" LIMIT 1').fetchone() is not None
-            before = self._row(ids[0])
-            if before.get("status") != "draft" or before.get("deleted") is not None:
-                raise ValueError("Expected an active draft")
         effects = self.observe(action)
         if name == "save draft":
             # Only one new record can be read without guessing which one was saved.
