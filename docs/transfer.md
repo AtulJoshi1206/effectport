@@ -21,3 +21,16 @@ EFFECTPORT_MODEL=/absolute/path/to/model bash integration/run.sh
 The integration trial reads actual before and after values from Invoice Machine and uses a manually labelled click intent. It measures the dedicated sink, proposes a profile from Inkvoice schema names and checks the result against a calibration record from the existing Inkvoice adapter. The calibration record and an explicit ignore list are provided to the verifier. Inkvoice test actions are still hand-written. The experiment runs delete and restore on a copy, then reports unknown because Inkvoice mail is unobserved and saves no candidate. The temporary copy and output are removed at exit.
 
 On the pinned apps the revised ranker matched database fields on proposal one. The implementation was developed using these apps, so treat this as a regression test. Ordinary CI runs the three applications and deterministic ranker tests without downloading model weights.
+
+## Column search and second model
+
+For each distinct column, the search tracks the best partial assignments for
+every subset of the five required fields. This prevents two fields from claiming
+one column and keeps lower-ranked columns available. The default trial budget
+is twelve proposals, including money-unit alternatives. Table selection still
+uses the top-ranked header and item tables.
+
+The same lab command also works with the tokenizer and quantized AVX2 ONNX
+file from [paraphrase-MiniLM-L3-v2](https://huggingface.co/sentence-transformers/paraphrase-MiniLM-L3-v2/tree/4ca70771034acceecb2e72475f72050fcdde4ddc).
+Use separate model directories and new output files. In a local run the L6
+model took two proposals and L3 took four. Both verified the same cents mapping.

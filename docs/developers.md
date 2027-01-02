@@ -14,12 +14,12 @@ This intentionally returns 1. Exit codes are 0 for match, 1 for mismatch, 2 for 
 
 ## MCP
 
-Install `python -m pip install '.[mcp]'`. Configure a stdio client to launch the absolute path of the virtual environment's `effectport-mcp` executable with no arguments. It exposes only `evaluate(expected, observed)` for inline dictionaries. There is no file access tool or execution tool. Supply only non-sensitive evidence.
+Install `python -m pip install '.[mcp]'`. Configure a stdio client to launch the absolute path of the virtual environment's `effectport-mcp` executable with no arguments. It exposes `evaluate(expected, observed)` and `check_insert(expected, observed)` for inline dictionaries. There is no file access tool or execution tool. Supply only non-sensitive evidence.
 
 ## Interface evidence
 
 - Browser: install `.[browser]` and use `effectport.browser(page, {"status": "#status"})` with a synchronous Playwright page.
-- Desktop: use `effectport.desktop(session, {"status": ("accessibility id", "status")})` with an existing compatible Appium/WebDriver session and selectors supported by its driver. The library does not install drivers or start a desktop. This adapter has mock coverage only. Native Windows, macOS and Linux compatibility remains unverified.
+- Desktop: use `effectport.desktop(session, {"status": ("accessibility id", "status")})` with an existing compatible Appium/WebDriver session and selectors supported by its driver. The library does not install drivers or start a desktop. This adapter has mock coverage only. The native label APIs below have separate platform tests.
 - Both read displayed text. Missing, hidden or ambiguous targets return None. Driver errors propagate. UI text alone cannot verify a database change.
 
 ## Embeddings
@@ -40,7 +40,33 @@ Pass `effectport.models.openai_ranker(client, model=model_id)` or
 `effectport.models.gemini_ranker(client, model=model_id)` as the rank argument to
 `propose` or `adapt`. Supply a synchronous OpenAI or google-genai client and an embedding
 model available to your account. These optional adapters send schema names and prompts to
-the configured service and can incur charges. CI uses simulated SDK responses. The local
+the configured service and can incur charges. CI runs installed SDKs against local HTTP fixtures. The local
 MiniLM trial requires no service credentials.
 
 [Form replay](replay.md) verifies each run again even when reusing a route.
+
+## Verify a recording
+
+```sh
+echo '{"table":"customers","fields":{"name":"Demo"}}' > contract.json
+echo '{"changes":[{"op":"add","table":"customers","after":{"name":"Demo"}}],"mail":0}' > recording.json
+effectport --insert contract.json recording.json
+```
+
+The MCP equivalent is `check_insert(expected, observed)` with the same objects.
+Omitting the mail count returns unknown if everything else matches. Every extra
+change is reported. Both interfaces rely on the supplied evidence.
+
+## Native labels
+
+Call these functions from the owning application on its UI thread. Each returns
+a mapping of evidence names to label text. Missing, hidden and duplicate labels
+yield None. They read controls inside the supplied window and have no click API.
+
+| Platform | Call | Optional dependency |
+| --- | --- | --- |
+| Windows | `win32_labels(hwnd, {"state":101})` | pywin32 |
+| macOS | `appkit_labels(window, {"state":"status"})` | pyobjc-framework-Cocoa |
+| Linux | `gtk_labels(window, {"state":"status"})` | PyGObject with GTK 3 |
+
+See [live platform tests](../integration/native.py) for the exact widget types.
