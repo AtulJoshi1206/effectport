@@ -20,7 +20,9 @@ class Transfer(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         import json
-        from lab import setup, mark, skill, REFERENCE
+        import runpy
+        lab = runpy.run_path(str(Path(__file__).resolve().parents[1] / "lab.py"))
+        setup, mark, skill, REFERENCE = (lab[k] for k in ("setup", "mark", "skill", "REFERENCE"))
         from effectport.transfer import adapt
 
         def rank(query, choices):
@@ -42,6 +44,10 @@ class Transfer(unittest.TestCase):
             self.assertFalse(out.exists())
             with self.assertRaises(ValueError):
                 adapt(skill(), db, rank, trial=mark, limit=1, **args)
+            self.assertFalse(out.exists())
+            from effectport.transfer import MissingMail
+            with self.assertRaises(MissingMail):
+                adapt(skill(), db, rank, trial=mark, **dict(args, count=None))
             self.assertFalse(out.exists())
             self.assertEqual(adapt(skill(), db, rank, trial=mark, **args), 2)
             self.assertEqual(json.loads(out.read_text())["units"], "cents")

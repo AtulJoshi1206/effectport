@@ -13,9 +13,12 @@ from .observe import normalize, read_fields
 class App:
     def __init__(self, db, profile, *, count=None, wait_seconds=0.5):
         self.db = Path(db).resolve(strict=True)
-        path = Path(profile)
+        # A bare name always means a bundled profile, so a file that happens to
+        # share the name in the working folder cannot replace it.
+        bundled = isinstance(profile, str) and Path(profile).name == profile and not Path(profile).suffix
+        path = Path(__file__).with_name("profiles") / f"{profile}.json" if bundled else Path(profile)
         if not path.is_file():
-            path = Path(__file__).with_name("profiles") / (str(profile) + ".json")
+            raise FileNotFoundError(f"No profile {str(profile)!r}")
         config = json.loads(path.read_text(encoding="utf-8"))
         self.tables = config["tables"]
         self.fields = config["fields"]
@@ -27,6 +30,8 @@ class App:
             raise ValueError("Invalid units or table mappings")
         if len(self.tables) != 2 or set(self.ignore).intersection(self.tables):
             raise ValueError("Ambiguous or ignored required table")
+        if "save draft" in self.goals and "status" not in self.goals["save draft"].expected:
+            raise ValueError("State the expected status for save draft")
         self.table = next(k for k, v in self.tables.items() if v == "invoice")
         self.count = count
         self.wait_seconds = wait_seconds
@@ -38,8 +43,11 @@ class App:
             return [r[0] for r in con.execute(
                 f"SELECT t.{quote(self.key)} FROM {quote(self.table)} AS t")]
 
+    def _row(self, identity):
+        return read_fields(self.db, self.table, self.fields, key=self.key, identity=identity)
+
     def values(self, identity):
-        data = read_fields(self.db, self.table, self.fields, key=self.key, identity=identity)
+        data = self._row(identity)
         if data["amount"] is not None:
             amount = Decimal(str(data["amount"])) * (100 if self.units == "major" else 1)
             if amount != amount.to_integral_value():
@@ -52,18 +60,38 @@ class App:
                                 wait_seconds=self.wait_seconds, ignore=self.ignore)
         return normalize(raw, self.tables)
 
-    def check(self, name, action):
-        goal = self.goals[name]
+    def evidence(self, name, action):
+        """Run the action once and return its effects, plus what was read from the row."""
+        if name not in self.goals:
+            raise KeyError(name)
+        ids = self.ids()
         if name == "delete draft":
-            ids = self.ids()
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
-            before = self.values(ids[0])
-            if before["status"] != "draft" or before.get("deleted") is not None:
+            before = self._row(ids[0])
+            if before.get("status") != "draft" or before.get("deleted") is not None:
                 raise ValueError("Expected an active draft")
         effects = self.observe(action)
+        if name == "save draft":
+            # Only one new record can be read without guessing which one was saved.
+            added = set(self.ids()).difference(ids)
+            effects["status"] = self._row(added.pop()).get("status") if len(added) == 1 else None
         if name == "delete draft":
             retained = self.ids() == ids
+            after = self._row(ids[0]) if retained else {}
             effects["retained"] = retained
-            effects["trashed"] = retained and self.values(ids[0]).get("deleted") is not None
-        return goal.check(effects)
+            if not retained:
+                effects["trashed"] = False
+            elif "deleted" in self.fields:
+                effects["trashed"] = after["deleted"] is not None
+            else:
+                effects["trashed"] = None  # No mapped deletion column, so no evidence.
+            for field in self.fields:
+                # Compare stored values and types, as the row diff does.
+                if retained and field != "deleted" and (
+                        (type(after[field]), after[field]) != (type(before[field]), before[field])):
+                    effects[field + ".changed"] = True
+        return effects
+
+    def check(self, name, action):
+        return self.goals[name].check(self.evidence(name, action))
