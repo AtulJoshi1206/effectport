@@ -1,0 +1,17 @@
+{
+  "name": "Inkvoice",
+  "command": ["bun", "run", "packages/backend/src/index.ts"],
+  "env": {
+    "NODE_ENV": "production",
+    "HOST": "127.0.0.1",
+    "PORT": "{port}",
+    "DATABASE_PATH": "{data}/app.db",
+    "ADMIN_USER": "admin",
+    "ADMIN_PASS": "{password}",
+    "JWT_SECRET": "synthetic-secret-for-tests-only-0123456789",
+    "COOKIE_SECURE": "false",
+    "UPDATE_CHECK": "false"
+  },
+  "database": "app.db",
+  "ready": "/health"
+}

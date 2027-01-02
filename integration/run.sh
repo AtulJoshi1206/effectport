@@ -21,5 +21,13 @@ uv pip install --python "$work/venv/bin/python" -r integration/requirements.txt 
 cp integration/app.ts "$work/node/ep.ts"
 cd "$work/node"
 npm ci --no-audit --no-fund --cache "$work/npm"
+cd "$work/machine/frontend"
+npm ci --no-audit --no-fund --cache "$work/npm"
+npm run build
+cp -R dist ../invoice_machine/static
+ln -s "$work/venv" "$work/machine/.venv"
 cd "$work"
 "$work/venv/bin/python" "$root/integration/check.py" "$work/node" "$work/ink/packages/backend/src"
+# A missing browser must fail here rather than skip.
+EFFECTPORT_BROWSER=1 "$work/venv/bin/python" -m unittest discover -s "$root/tests"
+"$work/venv/bin/python" "$root/integration/learn.py" "$work"

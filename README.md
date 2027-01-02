@@ -34,6 +34,10 @@ For `save draft`, a match also needs the one new row to have the status `draft`.
 
 The bundled [profiles](https://github.com/AtulJoshi1206/effectport/tree/main/effectport/profiles) are `machine` (Invoice Machine), `node` (Invoice App), and `ink` (Inkvoice). A bare name such as `"ink"` always loads a bundled profile. To use your own, pass a path such as `"./billing.json"`. Profiles map tables and columns, specify major units or cents for two-decimal currencies, list ignored tables and define expected changes. Use `app.values(id)` to read fields, including amounts in cents. The benchmark also checks Inkvoice's placeholder number, delete and restore. Nothing measures Inkvoice's email there, so its verdicts are unknown rather than a match.
 
+## Learn a task from a demonstration (experimental)
+
+Do a task once in an app with made-up data. EffectPort names each step from the screen, records what changed in the database, and turns the values you used into inputs. Recording another task gives another skill. The same task with other values gives the same one. See [Skills](https://github.com/AtulJoshi1206/effectport/blob/main/docs/skills.md).
+
 ## Quick local example
 
 The smaller example below simulates an extra email in a local outbox. Neither real app sent mail on draft save in our tests.
