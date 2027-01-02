@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from effectport import mapping, perform
 from effectport.changes import read
-from effectport.route import Broken, Route, _pattern, follow, generalise, keep
+from effectport.route import Broken, Route, _pattern, follow, generalise, keep, repair
 from effectport.skill import learn
 from effectport.verify import verify
 from test_perform import Fake, script
@@ -42,7 +42,7 @@ class GeneraliseTests(unittest.TestCase):
 
 @needs_browser
 class RouteTests(unittest.TestCase):
-    """A way found by a model is saved and used again without one."""
+    """A way found by a model is saved, used again without one, and repaired when the app changes."""
 
     @classmethod
     def setUpClass(cls):
@@ -95,11 +95,60 @@ class RouteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.route(self.add, CLIENT, Fake({"done": True}))
 
-    def test_it_stops_at_a_step_that_no_longer_fits(self):
-        route = self.adding()
+    def fix(self, skill, route, given, model, limit=3, **options):
+        def attempt(act):
+            return self.app(skill, given, act, **options)
+        return repair("the task", skill, route, given, model, attempt, limit=limit)
+
+    def test_renamed_button(self):
+        route, options = self.adding(), {"labels": {"create": "Store customer"}}
         with self.assertRaises(Broken) as broken:
-            self.app(self.add, OTHER, lambda s: follow(s, route, OTHER), labels={"create": "Store customer"})
+            self.app(self.add, OTHER, lambda s: follow(s, route, OTHER), **options)
         self.assertEqual(broken.exception.place, 4)
+        fixed, tries = self.fix(self.add, route, OTHER, script([("click", "button", "Store customer", {})]), **options)
+        self.assertEqual([item["verdict"] for item in tries], ["match"])
+        self.assertEqual(fixed.steps[-1]["name"], "Store customer")
+        self.assertEqual((fixed.skill, fixed.profile), (route.skill, route.profile))
+        self.assertIn("step 5", fixed.repairs[0]["problem"])
+        # The repaired way then works by itself, with other values.
+        self.assertEqual(self.app(self.add, CLIENT, lambda s: follow(s, fixed, CLIENT), **options).verdict, "match")
+
+    def test_moved_field(self):
+        route, options = self.adding(), {"email_under_more": True}
+        fixed, tries = self.fix(self.add, route, OTHER, script(
+            [("click", "button", "More details", {})],
+            [("fill", "textbox", "Contact email", {"value": OTHER["clients.email"]}),
+             ("click", "button", "Add to address book", {})]), **options)
+        self.assertEqual([item["verdict"] for item in tries], ["match"])
+        self.assertEqual(self.app(self.add, CLIENT, lambda s: follow(s, fixed, CLIENT), **options).verdict, "match")
+
+    def test_wrong_repair_is_tried_again_from_the_start(self):
+        """The first try skips the email. The second, in a fresh app, does not."""
+        route, options = self.adding(), {"email_under_more": True}
+        good = script([("click", "button", "More details", {})],
+                      [("fill", "textbox", "Contact email", {"value": OTHER["clients.email"]}),
+                       ("click", "button", "Add to address book", {})])
+        bad = script([("click", "button", "Add to address book", {})])
+        fixed, tries = self.fix(self.add, route, OTHER, Fake(*bad.answers, *good.answers), **options)
+        self.assertEqual([item["verdict"] for item in tries], ["mismatch", "match"])
+        self.assertEqual(fixed.repairs[-1]["tries"], 2)
+
+    def test_it_gives_up_rather_than_lower_the_bar(self):
+        """The app now deletes for good. No way of pressing its buttons can make that a match."""
+        route, options = self.deleting(), {"hard_delete": True, "labels": {"sure": "Delete forever"}}
+        given, expected = {"invoices.number": "B-0594"}, self.trash.fingerprint()
+        one = [lambda prompt: script([("click", "button", "Delete forever", {})]).answers[0](prompt), {"done": True}]
+        fixed, tries = self.fix(self.trash, route, given, Fake(*one * 3), **options)
+        self.assertIsNone(fixed)
+        self.assertEqual([item["verdict"] for item in tries], ["mismatch"] * 3)
+        self.assertIn("invoices.updated", str(tries[0]["reasons"]))
+        self.assertEqual(self.trash.fingerprint(), expected)
+
+    def test_changed_expectation_is_refused(self):
+        route = self.adding()
+        route.skill = "something else"
+        with self.assertRaises(ValueError):
+            self.fix(self.add, route, OTHER, Fake())
 
 
 if __name__ == "__main__":

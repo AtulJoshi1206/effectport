@@ -110,16 +110,16 @@ result = verify(skill, inputs, before, read("app.db"), profile, mail=mail())
 
 Any function that takes `(system, prompt)` and returns a `Reply` can replace Claude. Text from the screen and the database goes to the model, so use made-up data.
 
-## Keep a way that worked
+## Keep a way that worked, and repair it
 
 ```python
-from effectport.route import follow, keep
+from effectport.route import follow, keep, repair
 
 route = keep(run, inputs, profile, skill, result)   # Refused unless the result was a match.
 follow(screen, route, other_inputs)                 # Done again without a model.
 ```
 
-When the app changes, `follow` stops at the first step that no longer fits.
+When the app changes, `follow` stops at the first step that no longer fits. `repair` lets a model carry on from there, each try in a fresh app and at most three. It saves the new route only if `verify` gives a match against the **same** expected result. It cannot change what the skill expects.
 
 ## Limits
 

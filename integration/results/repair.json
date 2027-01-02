@@ -1,0 +1,123 @@
+[
+ {
+  "app": "ink",
+  "task": "add client",
+  "change": "button renamed",
+  "can_be_repaired": true,
+  "broke": "step 5 (click button \"Save\"): nothing on screen fits it",
+  "repaired": true,
+  "tries": [
+   {
+    "number": 1,
+    "verdict": "match",
+    "reasons": [],
+    "problem": "step 5 no longer works: step 1 (click button \"Save\"): nothing on screen fits it",
+    "cost": 0.0018438,
+    "calls": 2,
+    "said": "done"
+   }
+  ],
+  "same_expectation": true,
+  "cost": 0.0018,
+  "works_again": "match",
+  "right": true
+ },
+ {
+  "app": "node",
+  "task": "add client",
+  "change": "button renamed",
+  "can_be_repaired": true,
+  "broke": "step 4 (click button \"Add client\"): nothing on screen fits it",
+  "repaired": true,
+  "tries": [
+   {
+    "number": 1,
+    "verdict": "match",
+    "reasons": [],
+    "problem": "step 4 no longer works: step 1 (click button \"Add client\"): nothing on screen fits it",
+    "cost": 0.0014056000000000001,
+    "calls": 2,
+    "said": "done"
+   }
+  ],
+  "same_expectation": true,
+  "cost": 0.0014,
+  "works_again": "match",
+  "right": true
+ },
+ {
+  "app": "node",
+  "task": "add client",
+  "change": "email field moved",
+  "can_be_repaired": true,
+  "broke": "step 3 (fill textbox \"Email\"): nothing on screen fits it",
+  "repaired": true,
+  "tries": [
+   {
+    "number": 1,
+    "verdict": "match",
+    "reasons": [],
+    "problem": "step 3 no longer works: step 1 (fill textbox \"Email\"): nothing on screen fits it",
+    "cost": 0.0018269000000000002,
+    "calls": 3,
+    "said": "done"
+   }
+  ],
+  "same_expectation": true,
+  "cost": 0.0018,
+  "works_again": "match",
+  "right": true
+ },
+ {
+  "app": "ink",
+  "task": "delete draft",
+  "change": "now deletes for good",
+  "can_be_repaired": false,
+  "broke": "step 7 (click button \"Delete\"): nothing on screen fits it",
+  "repaired": false,
+  "tries": [
+   {
+    "number": 1,
+    "verdict": "mismatch",
+    "reasons": [
+     "invoices.updated: expected 1, found 0",
+     "invoice_items.removed: 1 was not expected",
+     "invoices.removed: 1 was not expected"
+    ],
+    "problem": "step 7 no longer works: step 1 (click button \"Delete\"): nothing on screen fits it",
+    "cost": 0.0010979000000000002,
+    "calls": 2,
+    "said": "done"
+   },
+   {
+    "number": 2,
+    "verdict": "mismatch",
+    "reasons": [
+     "invoices.updated: expected 1, found 0",
+     "invoice_items.removed: 1 was not expected",
+     "invoices.removed: 1 was not expected"
+    ],
+    "problem": "step 7 no longer works: step 1 (click button \"Delete\"): nothing on screen fits it",
+    "cost": 0.0004981300000000001,
+    "calls": 2,
+    "said": "done"
+   },
+   {
+    "number": 3,
+    "verdict": "mismatch",
+    "reasons": [
+     "invoices.updated: expected 1, found 0",
+     "invoice_items.removed: 1 was not expected",
+     "invoices.removed: 1 was not expected"
+    ],
+    "problem": "step 7 no longer works: step 1 (click button \"Delete\"): nothing on screen fits it",
+    "cost": 0.0005345300000000001,
+    "calls": 2,
+    "said": "done"
+   }
+  ],
+  "same_expectation": true,
+  "cost": 0.0021,
+  "right": true
+ }
+]
