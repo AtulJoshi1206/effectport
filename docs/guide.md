@@ -157,3 +157,40 @@ See [Contributing](https://github.com/AtulJoshi1206/effectport/blob/main/CONTRIB
 See the [transfer lab](https://github.com/AtulJoshi1206/effectport/blob/main/docs/transfer.md) for experimental profile generation.
 
 [Developer preview](https://github.com/AtulJoshi1206/effectport/blob/main/docs/developers.md) covers the CLI, MCP, interface evidence and model adapters.
+
+## Check an isolated copy and a webhook
+
+Point the test app at the yielded path. Each run gets a separate SQLite backup,
+including committed WAL rows. Close the app and its workers before leaving the outer block.
+
+```python
+from threading import Event
+from effectport import CounterPlugin, added, disposable, expect
+
+def check_job(seed, start_job, test_server):
+    finished = Event()
+    webhook = CounterPlugin("webhook", test_server.request_count)
+    with disposable(seed) as copy:
+        with expect(copy, added("jobs", id=1), completed=finished, timeout=5,
+                    counters=[(webhook, 0)], mail="unmonitored") as check:
+            start_job(copy, finished)
+        return check
+```
+
+Have a trusted worker set the fresh event after its last commit. A timeout leaves
+completion unknown. A known discrepancy still takes precedence. Use a dedicated
+test receiver with a verified connection and a cumulative count. An unavailable
+or decreasing count is unknown. An unconnected counter stuck at zero cannot prove
+the absence of calls. Each counter covers only requests reaching that receiver.
+
+The default limit for the copy and each Python `expect` snapshot is 16 MiB of
+logical SQLite pages. Pass `max_bytes` to each to change it. Too large before the
+action stops the run. Too large afterward leaves database evidence unknown.
+Python objects may take much more memory. This is intended for small fixtures.
+
+Discarding a copy leaves the original rows alone. It does not restrict process
+permissions or undo network, filesystem or other database effects. Keep external
+delivery disabled and use [process isolation](../effectport/sandbox.py) for untrusted
+work. Writers sharing one copy are indistinguishable. Use one copy and one
+receiver per trial. Transient changes and jobs after the observation window can
+still escape detection.

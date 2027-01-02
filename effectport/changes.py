@@ -58,12 +58,17 @@ def _index(con, name):
         return None
 
 
-def read(db):
+def read(db, *, max_bytes=None):
     """Read every table in one transaction. Virtual tables are listed apart from the others."""
     state = State()
     uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
     with closing(reader(uri, timeout=10)) as con:
         con.execute("BEGIN")
+        if max_bytes is not None:
+            pages = con.execute("PRAGMA page_count").fetchone()[0]
+            size = con.execute("PRAGMA page_size").fetchone()[0]
+            if pages * size > max_bytes:
+                raise ValueError("Snapshot exceeds the byte budget")
         found = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table' "
                             "AND name NOT GLOB 'sqlite_*' ORDER BY name").fetchall()
         virtual = {name for name, sql in found if (sql or "").upper().startswith("CREATE VIRTUAL")}
