@@ -40,7 +40,16 @@ ln -s "$work/venv" "$work/machine/.venv"
 cd "$work"
 "$work/venv/bin/python" "$root/integration/check.py" "$work/node" "$work/ink/packages/backend/src"
 # A missing browser or sandbox must fail here rather than skip.
-EFFECTPORT_BROWSER=1 EFFECTPORT_SANDBOX=1 "$work/venv/bin/python" -m unittest discover -s "$root/tests"
+# Each file runs by itself, four at a time. xargs fails if any of them does.
+export EFFECTPORT_BROWSER=1 EFFECTPORT_SANDBOX=1 root work
+find "$root/tests" -name 'test_*.py' -print0 | xargs -0 -n 1 -P 4 bash -c '
+    name=$(basename "$1")
+    if out=$("$work/venv/bin/python" -m unittest discover -s "$root/tests" -p "$name" 2>&1); then
+        echo "$name: $(grep -E "^Ran " <<< "$out"), $(tail -n 1 <<< "$out")"
+    else
+        printf "%s FAILED\n%s\n" "$name" "$out"
+        exit 1
+    fi' _
 "$work/venv/bin/python" "$root/integration/learn.py" "$work"
 "$work/venv/bin/python" "$root/integration/whole_apps.py" "$work"
 "$work/venv/bin/python" "$root/integration/faults.py" "$work"

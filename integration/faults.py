@@ -6,6 +6,7 @@ Saved routes do the tasks, so no model is needed and the result is the same ever
 Each app holds 60 clients and 90 invoices. The faults are ones an app or an AI can really
 cause: some through the app itself, and some written straight to its database.
 """
+import os
 import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -116,7 +117,7 @@ def main():
         jobs = [(app, title, number, fault) for app in names for title in GIVEN
                 if (KEPT / f"{app} {title}.route.json").exists() for number, fault in enumerate(faults(app, title))]
         wrong = 0
-        with ThreadPoolExecutor(3) as pool:
+        with ThreadPoolExecutor(min(6, (os.cpu_count() or 2) + 1)) as pool:
             for app, title, name, wanted, result in pool.map(lambda job: run(root, work, *job), jobs):
                 good = result.verdict == wanted
                 wrong += not good
