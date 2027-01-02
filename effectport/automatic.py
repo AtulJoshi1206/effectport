@@ -89,7 +89,10 @@ def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
             page = recorder.page
             names = _controls(page, step["role"])
             click = step["do"] == "click"
-            label = _choose(step["name"], names, click=click)
+            query = step["name"]
+            if click and step["role"] == "link" and _words(query) == {"create"}:
+                query += " " + fields[0].split(".", 1)[0]
+            label = _choose(query, names, click=click)
             # A previously verified label must never override new ambiguity.
             if route and route[i] in names and label != route[i]:
                 raise StepError("Previous control conflicts with current evidence")
