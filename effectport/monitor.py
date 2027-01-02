@@ -1,5 +1,6 @@
 """Single-flight SQLite checks owned by the launching process."""
 from dataclasses import asdict
+from itertools import permutations
 from pathlib import Path
 from secrets import token_urlsafe
 import sqlite3
@@ -7,32 +8,57 @@ from threading import Lock
 
 from .changes import diff, read
 from .core import compare
+from .times import clock
+
+SIDES = {"add": ("after",), "remove": ("before",), "update": ("before", "after")}
+MOST = 6  # Expected changes in one contract. Pairing them tries every order.
+
+
+def _plain(value):
+    """A stored value as a contract can write it. SQLite keeps 375 as 375.0 in a REAL column."""
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else repr(value)
+    return "<binary>" if isinstance(value, bytes) else value
 
 
 class Monitor:
+    """Checks one action against the changes its operator expects.
+
+    A contract names one change, or lists several under "effects" for a record that
+    is saved together with others, such as an invoice and its lines.
+    """
+
     def __init__(self, database, contract):
         self.db = Path(database).resolve(strict=True)
         contract = dict(contract)
         exclusions = contract.pop("ignore", [])
-        if (not isinstance(exclusions, list)
-                or any(not isinstance(n, str) or not n for n in exclusions)
-                or contract["table"] in exclusions):
+        self.action = contract.pop("action", None)
+        if not isinstance(self.action, str) or not self.action.strip():
+            raise ValueError("Missing table or action")
+        effects = contract.pop("effects") if "effects" in contract else [contract]
+        if effects != [contract] and contract:
+            raise ValueError("List every change under effects, or describe a single one")
+        if not isinstance(effects, list) or not 1 <= len(effects) <= MOST:
+            raise ValueError(f"Describe one to {MOST} changes")
+        self.effects = [self._effect(effect) for effect in effects]
+        self.tables = {effect["table"] for effect in self.effects}
+        if (not isinstance(exclusions, list) or any(not isinstance(n, str) or not n for n in exclusions)
+                or self.tables.intersection(exclusions)):
             raise ValueError("Invalid operator exclusions")
         self.ignore = frozenset(exclusions)
-        op = contract["op"]
-        sides = {"add": ("after",), "remove": ("before",), "update": ("before", "after")}
-        if op not in sides or set(contract) != {"action", "table", "op", *sides[op]}:
-            raise ValueError("Supply one action, table, operation and required row fields")
-        for name in ("table", "action"):
-            if not isinstance(contract[name], str) or not contract[name].strip():
-                raise ValueError("Missing table or action")
-        self.fields = {}
-        for side in sides[op]:
-            compare(contract[side], {})
-            self.fields[side] = dict(contract[side])
-        self.op, self.table, self.action = op, contract["table"], contract["action"]
         self.lock = Lock()
         self.pending = None
+
+    @staticmethod
+    def _effect(effect):
+        op = effect.get("op") if isinstance(effect, dict) else None
+        if op not in SIDES or set(effect) != {"table", "op", *SIDES[op]}:
+            raise ValueError("Supply one action, table, operation and required row fields")
+        if not isinstance(effect["table"], str) or not effect["table"].strip():
+            raise ValueError("Missing table or action")
+        for side in SIDES[op]:
+            compare(effect[side], {})
+        return {**effect, **{side: dict(effect[side]) for side in SIDES[op]}}
 
     def begin_check(self, action: str) -> str:
         """Start the operator's configured action. Return a one-use ID."""
@@ -40,7 +66,7 @@ class Monitor:
             if action != self.action or self.pending is not None:
                 raise ValueError("Unknown action or already active")
             before = read(self.db)
-            if self.table not in before:
+            if not self.tables <= before.keys():
                 raise ValueError("Target is unavailable")
             ticket = token_urlsafe(24)
             self.pending = ticket, before
@@ -62,19 +88,68 @@ class Monitor:
             return {"verdict": result.verdict, **asdict(result)}
 
     def _report(self, before, after):
-        changes = [c for c in diff(before, after) if c.table not in self.ignore]
-        expected, actual = {"changes": 1}, {"changes": len(changes)}
-        if len(changes) == 1:
-            change = changes[0]
-            expected.update(table=self.table, op=self.op)
-            actual.update(table=change.table, op=change.op)
-            for side, fields in self.fields.items():
-                row = getattr(change, side) or {}
-                for name, value in fields.items():
-                    key = side + "." + name
-                    expected[key] = value
-                    actual[key] = row.get(name)
-            if change.op == self.op == "update":
-                for name in set(change.columns) - self.fields["after"].keys():
-                    actual["changed." + name] = True
-        return compare(expected, actual).coverage(before.derived + after.derived, self.ignore)
+        routine, changes = set(), []
+        for change in diff(before, after):
+            if change.table in self.ignore:
+                continue
+            times = self._times(change)
+            routine |= {f"{change.table}.{name}" for name in times}
+            # A record whose only change is its "last changed" time was not edited.
+            if change.op != "update" or set(change.columns) - times:
+                changes.append(change)
+        count = len(self.effects)
+        expected, actual = {"changes": count}, {"changes": len(changes)}
+        if len(changes) == count:
+            order = max(permutations(changes), key=lambda order: sum(
+                self._fits(effect, change) for effect, change in zip(self.effects, order)))
+            for number, (effect, change) in enumerate(zip(self.effects, order), 1):
+                label = "" if count == 1 else f"{number}.{effect['table']}."
+                self._compare(effect, change, label, expected, actual)
+            self._links(order, after, expected, actual)
+        report = compare(expected, actual).coverage(before.derived + after.derived, self.ignore)
+        # Listed with the exclusions, so nothing that was set aside goes unseen.
+        return report.coverage((), routine)
+
+    def _times(self, change):
+        """Columns of an update that only record when it happened, unless a contract names them."""
+        named = {name for effect in self.effects if effect["table"] == change.table
+                 for side in SIDES[effect["op"]] for name in effect[side]}
+        return {name for name in change.columns if name not in named
+                and clock(change.before.get(name), change.after[name], name)}
+
+    @staticmethod
+    def _fits(effect, change):
+        """How well a change fits an effect, to pair several of each."""
+        if (effect["table"], effect["op"]) != (change.table, change.op):
+            return 0
+        return 1 + sum(_plain((getattr(change, side) or {}).get(name)) == value
+                       for side in SIDES[effect["op"]] for name, value in effect[side].items())
+
+    def _compare(self, effect, change, label, expected, actual):
+        expected.update({label + "table": effect["table"], label + "op": effect["op"]})
+        actual.update({label + "table": change.table, label + "op": change.op})
+        for side in SIDES[effect["op"]]:
+            row = getattr(change, side) or {}
+            for name, value in effect[side].items():
+                expected[f"{label}{side}.{name}"] = value
+                actual[f"{label}{side}.{name}"] = _plain(row.get(name))
+        if change.op == effect["op"] == "update":
+            for name in set(change.columns) - effect["after"].keys() - self._times(change):
+                actual[f"{label}changed.{name}"] = True
+
+    def _links(self, order, after, expected, actual):
+        """New records saved together must belong together. A stray line is not part of an invoice."""
+        added = [(number, change) for number, change in enumerate(order, 1) if change.op == "add"]
+        for number, change in added if len(added) > 1 else ():
+            label = f"{number}.{change.table}.linked"
+            others = [(other, owner) for other, owner in added if other != number and owner.table != change.table]
+            points = [(column, owner, target) for column, (table, target) in after.links.get(change.table, {}).items()
+                      for _, owner in others if owner.table == table]
+            if points:
+                expected[label] = True
+                actual[label] = any(change.after[column] is not None and change.after[column] == (
+                    owner.after.get(target) if target else owner.key[0]) for column, owner, target in points)
+            elif not any(owner_table == change.table for _, owner in others
+                         for owner_table, _ in after.links.get(owner.table, {}).values()):
+                # Nothing declares how these tables relate, so nobody can tell.
+                expected[label], actual[label] = True, None
