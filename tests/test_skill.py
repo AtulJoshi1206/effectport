@@ -107,6 +107,14 @@ class ExtractTests(SkillCase):
         result = verify(skill, {NAME: "Granite Bakery North"}, *states, mail=0)
         self.assertEqual((result.verdict, result.report.unknown), ("unknown", ("clients.phone",)))
 
+    def test_old_value_does_not_say_which_record(self):
+        row = 'row "Tide Bakery North accounts@tide-bakery-north.example Edit"'
+        skill = self.learn([click("link", "Edit", row), fill("textbox", "Email", "new@x.example")],
+                           "UPDATE clients SET email='new@x.example' WHERE id=5")
+        self.assertEqual(list(skill.inputs), [NAME, EMAIL])
+        self.assertEqual(skill.effects[0]["where"], {NAME: {"input": NAME}})
+        self.assertEqual(skill.effects[0]["set"], {EMAIL: {"input": EMAIL}})
+
     def test_contract_can_be_saved_and_identified(self):
         skill = self.draft()
         path = self.db.with_name("skill.json")

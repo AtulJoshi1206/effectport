@@ -143,6 +143,8 @@ class _Learner:
         self.end = moment(recording.ended) or self.start
         self.inputs, self.named, self.cents = {}, {}, set()
         self.facts = list(self._facts())
+        self.replaced = {f"{change['table']}.{column}" for change in recording.changes if change["op"] == "update"
+                         for column, value in change["after"].items() if value != change["before"].get(column)}
 
     def near(self, change):
         return [item for item in self.recording.related if item["of"] == change["table"]]
@@ -217,7 +219,10 @@ class _Learner:
             if use == "find" and name not in self.recording.states and (
                     shown(value, step.get("name", "")) or shown(value, row)):
                 seen.setdefault(str(value), (value, []))[1].append(name)
-        for value, names in seen.values():
+        # A value the task goes on to change, such as the old email, is a poor way to
+        # say which record is meant. Use it only when nothing else was visible.
+        lasting = {key: item for key, item in seen.items() if not set(item[1]) <= self.replaced}
+        for value, names in (lasting or seen).values():
             # Several columns can hold one value. The shortest name is the plainest.
             plain = min(self._plain(names) if number(value) is None else names, key=len)
             self.name(value, plain.split(".", 1)[1].replace("_", " "))
