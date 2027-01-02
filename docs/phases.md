@@ -43,7 +43,7 @@ Each step is measured against the rule set for it, not against what its tests co
 | 10 | Catches a wrong record, duplicate, changed value, late change, extra email and an AI that did nothing, among many records | Done | [56 faults and controls](../integration/faults.py) in Inkvoice and Invoice App, each with 60 clients and 90 invoices. CI runs them all. A change that comes after the waiting time is missed |
 | 11 | The whole app runs isolated, with only the test mail server in reach | Done | [Three real apps](../integration/whole_apps.py) run whole in [a sandbox](../effectport/sandbox.py) on macOS and Linux. A probe inside cannot reach the internet or touch host files, and [the same probe outside can](../tests/test_sandbox.py). Windows is not supported |
 | 12 | Every transferred task gets a verdict, and missing evidence is never a match | Done | All [56 transfer runs](../integration/results/transfer.jsonl) got the right verdict, with no false match. Unmeasured mail gives `unknown` in every task |
-| 13 | Retries in a fresh sandbox, with a limit, and saves what worked | Partial | [Renamed and moved fields](../tests/test_replay.py) are handled from the same fixed word list. There is no retry |
+| 13 | Retries in a fresh sandbox, with a limit, and saves what worked | Done | Claude repaired [a renamed button in both apps and a moved field](../integration/results/repair.json), each on the first of three tries. When the app was changed to delete for good, nothing was saved. The expected result is [checked to be the same](../tests/test_route.py) before and after |
 
 The automatic path supports one inserted row of directly stored text fields,
 a similar sequence of links and buttons, English labels, and one level of native

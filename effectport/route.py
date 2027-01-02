@@ -1,6 +1,7 @@
-"""Keep a way that worked, and follow it again without a model.
+"""Keep a way that worked, follow it again without a model, and repair it when the app changes.
 
-A route is only ever saved after `verify` gave a match.
+A route is only ever saved after `verify` gave a match, and repairing one never touches
+what the skill expects: the same expected result is used before and after, and that is checked.
 """
 import json
 import os
@@ -8,6 +9,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import perform
 from .screen import StepError
 from .skill import number, shown
 from .verify import Profile
@@ -142,6 +144,45 @@ def follow(screen, route, inputs, *, steps=None):
         except StepError as error:
             raise Broken(place, step, str(error)) from None
     return done
+
+
+def repair(title, skill, route, inputs, model, attempt, *, limit=3):
+    """Find a new way with a model, each try in a fresh app, and keep it only if it is a match.
+
+    `attempt(act)` starts a fresh sandbox, calls `act(screen)`, and returns what `verify` says,
+    so each try begins from the same data. Returns the new route, or None, and every try made.
+    """
+    expected, tries = skill.fingerprint(), []
+    if route.skill != expected:
+        raise ValueError("This route was verified against another expected result")
+    given = {name: value for name, value in inputs.items() if value not in (None, "")}
+    for number_ in range(1, limit + 1):
+        kept = {}
+
+        def act(screen):
+            done, problem = [], "the result was not as expected"
+            for place in range(len(route.steps)):
+                try:
+                    done += follow(screen, route, inputs, steps=[route.steps[place]])
+                except Broken as error:
+                    problem = f"step {place + 1} no longer works: {error}"
+                    break
+            task = perform.taught(title, skill, inputs) + (
+                "\n\nThis was done in this app before, and the app has changed since. Already done just now: "
+                + ("; ".join(f"{s['do']} \"{s['name'][:60]}\"" for s in done) or "nothing") + f". Then {problem}. "
+                "Carry on from this screen. A control may have another name now, or sit somewhere else.")
+            run = perform.by_model(screen, model, task, given.values())
+            kept.update(run=run, steps=done + run.steps, problem=problem)
+        result = attempt(act)
+        if skill.fingerprint() != expected:
+            raise RuntimeError("The expected result was changed during a repair")
+        run = kept.get("run")
+        tries.append(dict(number=number_, verdict=result.verdict, reasons=result.reasons(), problem=kept.get("problem"),
+                          cost=run.cost if run else 0, calls=run.calls if run else 0, said=run.said if run else ""))
+        if result.verdict == "match":
+            note = dict(problem=kept["problem"], tries=number_)
+            return Route(generalise(kept["steps"], inputs), route.profile, expected, [*route.repairs, note]), tries
+    return None, tries
 
 
 def profile_of(route):
