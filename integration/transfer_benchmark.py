@@ -10,7 +10,7 @@ from effectport import transfer_insert
 from effectport.record import Recorder
 from effectport.screen import browser, StepError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tests"))
-from toy import Server
+from toy import REVIEWED_LOGS, Server
 
 
 def teach(design):
@@ -53,7 +53,7 @@ def evaluate(design):
                 app.mail = lambda: 0  # No transport in these fixtures.
             return app
         try:
-            result = transfer_insert(source, factory, values, ignore=["audit_log"], wait=0.4)
+            result = transfer_insert(source, factory, values, ignore=REVIEWED_LOGS, wait=0.4)
             actual = result.report.verdict
         except StepError:
             actual = "blocked"

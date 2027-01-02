@@ -39,7 +39,10 @@ def check_insert(expected: dict, observed: dict) -> dict:
         raise ValueError("Use a nonnegative mail count or null")
     if observed["changes"] is None:
         return evaluate({"inserts": 1, "mail": 0}, {"inserts": None, "mail": mail})
-    evidence = Recording([], observed["changes"], mail=mail)
+    skipped = observed.get("skipped", [])
+    if not isinstance(skipped, list) or any(not isinstance(name, str) for name in skipped):
+        raise ValueError("Invalid skipped tables")
+    evidence = Recording([], observed["changes"], mail=mail, skipped=skipped)
     report = verify_insert(evidence, expected["table"], expected["fields"])
     return {"verdict": report.verdict, **{k: list(v) for k, v in asdict(report).items()}}
 

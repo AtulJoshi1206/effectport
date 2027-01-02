@@ -12,6 +12,13 @@ from .core import compare
 class Monitor:
     def __init__(self, database, contract):
         self.db = Path(database).resolve(strict=True)
+        contract = dict(contract)
+        exclusions = contract.pop("ignore", [])
+        if (not isinstance(exclusions, list)
+                or any(not isinstance(n, str) or not n for n in exclusions)
+                or contract["table"] in exclusions):
+            raise ValueError("Invalid operator exclusions")
+        self.ignore = frozenset(exclusions)
         op = contract["op"]
         sides = {"add": ("after",), "remove": ("before",), "update": ("before", "after")}
         if op not in sides or set(contract) != {"action", "table", "op", *sides[op]}:
@@ -49,13 +56,13 @@ class Monitor:
             try:
                 after = read(self.db)
             except (OSError, sqlite3.Error, ValueError):
-                result = compare({"database": True}, {})
+                result = compare({"database": True}, {}).coverage(before.derived, self.ignore)
             else:
                 result = self._report(before, after)
             return {"verdict": result.verdict, **asdict(result)}
 
     def _report(self, before, after):
-        changes = diff(before, after)
+        changes = [c for c in diff(before, after) if c.table not in self.ignore]
         expected, actual = {"changes": 1}, {"changes": len(changes)}
         if len(changes) == 1:
             change = changes[0]
@@ -70,4 +77,4 @@ class Monitor:
             if change.op == self.op == "update":
                 for name in set(change.columns) - self.fields["after"].keys():
                     actual["changed." + name] = True
-        return compare(expected, actual)
+        return compare(expected, actual).coverage(before.derived + after.derived, self.ignore)

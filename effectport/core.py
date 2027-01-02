@@ -12,6 +12,17 @@ class Report:
     unknown: tuple[str, ...]
 
     ignored: tuple[str, ...] = ()
+    skipped: tuple[str, ...] = ()
+
+    def coverage(self, skipped, ignore=()):
+        """Keep every unobserved table visible, including reviewed exclusions."""
+        if isinstance(ignore, str) or isinstance(skipped, str):
+            raise ValueError("Specify table names as a collection")
+        ignored = set(ignore) | set(self.ignored)
+        names = set(skipped) | set(self.skipped)
+        missing = set(self.unknown) | {"table." + name for name in names - ignored}
+        return Report(self.changed, self.unexpected, tuple(sorted(missing)),
+                      tuple(sorted(ignored)), tuple(sorted(names)))
 
     @property
     def verdict(self) -> str:

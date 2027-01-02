@@ -5,7 +5,7 @@ from effectport.record import Recorder, Recording
 from effectport.screen import browser, StepError
 from test_record import needs_browser
 import test_record
-from toy import Server
+from toy import REVIEWED_LOGS, Server
 
 
 class Verification(unittest.TestCase):
@@ -44,7 +44,7 @@ class Transfer(unittest.TestCase):
             aliases={"Create client":["Save customer"]} if route else {"Clients":["Customers"], "New client":["Add customer"],
                      "Name":["Full name"], "Email":["Contact email"],
                      "Create client":["Add to address book"]},
-            ignore=("audit_log",), route=route, wait=0.15)
+            ignore=REVIEWED_LOGS, route=route, wait=0.15)
 
     def test_transfer_and_repair(self):
         first = self.trial()
@@ -95,7 +95,7 @@ class Transfer(unittest.TestCase):
         self.assertEqual(previous.report.verdict, "match")
         result = transfer_insert(self.source, target,
             {"clients.name":"New Ltd","clients.email":"new@example.test"},
-            ignore=("audit_log",), route=previous.route)
+            ignore=REVIEWED_LOGS, route=previous.route)
         self.assertEqual(result.report.verdict, "match")
 
     def test_unknown_label(self):
@@ -111,7 +111,7 @@ class Transfer(unittest.TestCase):
                 return app
             return transfer_insert(self.source, factory, {
                 "clients.name":"Second Ltd", "clients.email":"second@example.test"},
-                ignore=("audit_log",), route=route, wait=0.1)
+                ignore=REVIEWED_LOGS, route=route, wait=0.1)
         first = run()
         self.assertEqual(first.report.verdict, "match")
         old = mapping_cache()

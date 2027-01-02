@@ -14,6 +14,7 @@ python -m unittest discover -s tests -p test_replay.py -v
 
 The [executable example](../tests/test_replay.py) uses real Chromium and two designs of a
 synthetic app. It simulates a zero counter because this configuration has no mail transport.
+The fixture also checks that its search index mirrors only audit paths. The tests explicitly exclude that index and its shadow tables alongside the audit log. Review your own exclusions independently.
 It checks duplicate writes, missing mail evidence and a renamed button.
 For the real billing applications, see the separate [delete and restore trial](transfer.md).
 

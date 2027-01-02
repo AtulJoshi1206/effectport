@@ -56,7 +56,11 @@ def read(db):
                             "AND name NOT GLOB 'sqlite_*' ORDER BY name").fetchall()
         virtual = {name for name, sql in found if (sql or "").upper().startswith("CREATE VIRTUAL")}
         shadow = {f"{name}_{part}" for name in virtual for part in SHADOWS}
-        state.derived = tuple(name for name, _ in found if name in virtual | shadow)
+        # SQLite 3.37+ identifies actual shadow tables, including custom modules.
+        kinds = {row[1]: row[2] for row in con.execute("PRAGMA table_list") if row[0] == "main"}
+        skipped = ({name for name, kind in kinds.items() if kind in {"virtual", "shadow"}}
+                   if kinds else virtual | shadow)
+        state.derived = tuple(name for name, _ in found if name in skipped)
         for name, _ in found:
             if name in state.derived:
                 continue

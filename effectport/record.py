@@ -27,13 +27,16 @@ class Recording:
     mail: int | None = None
     started: str = ""
     ended: str = ""
+    skipped: list[str] = field(default_factory=list)
 
     def save(self, path):
         Path(path).write_text(json.dumps(vars(self), indent=1, default=repr) + "\n", encoding="utf-8")
 
     @classmethod
     def load(cls, path):
-        return cls(**loads(Path(path).read_text(encoding="utf-8")))
+        data = loads(Path(path).read_text(encoding="utf-8"))
+        data.setdefault("skipped", ["<legacy coverage unavailable>"])
+        return cls(**data)
 
 
 def neighbours(state, table, key, row):
@@ -109,6 +112,7 @@ class Recorder:
         sent = CounterPlugin("smtp", self.mail).sample()
         measured = type(sent) is int and type(self.sent) is int and sent >= self.sent >= 0
         return Recording(
+            skipped=sorted(set(self.before.derived) | set(after.derived)),
             steps=list(self.steps), changes=[change.to_dict() for change in changes], related=related,
             variety=variety(self.before, sorted({change.table for change in changes})),
             mail=sent - self.sent if measured else None,
