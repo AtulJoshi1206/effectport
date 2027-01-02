@@ -18,7 +18,8 @@
   "actions": {
     "save draft": {
       "invoice.added": 1,
-      "item.added": 1
+      "item.added": 1,
+      "status": "draft"
     },
     "delete draft": {
       "invoice.removed": 1,

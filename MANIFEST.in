@@ -1,4 +1,4 @@
 include demo.py CONTRIBUTING.md
-recursive-include docs *.dot *.png
-recursive-include integration *.py *.sh *.ts *.txt *.md
-include lab.py docs/transfer.md
+recursive-include docs *.dot *.png *.md
+recursive-include integration *.py *.sh *.ts *.txt *.md *.json
+include lab.py

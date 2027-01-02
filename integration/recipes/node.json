@@ -1,0 +1,11 @@
+{
+  "name": "Invoice App",
+  "command": ["node", "dist-server/server.js"],
+  "env": {
+    "HOST": "127.0.0.1",
+    "PORT": "{port}",
+    "DATABASE_URL": "{data}/app.db"
+  },
+  "database": "app.db",
+  "ready": "/api/v1/health"
+}

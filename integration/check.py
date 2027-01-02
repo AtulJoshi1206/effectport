@@ -112,14 +112,16 @@ def run(folder):
                     asyncio.run(machine(db, mode))
             start = perf_counter()
             app = App(db, name, count=None if mode == "off" else lambda: sink.messages)
-            effects = app.observe(execute)
+            effects = app.evidence("save draft", execute)
             report = app.goals["save draft"].check(effects)
             visible = {k:v for k,v in effects.items() if v != 0}
             print(name, mode, report.verdict, round(perf_counter()-start, 3), visible,
                   "ignored", report.ignored, flush=True)
             expected_mail = {"draft": 0, "send": 1, "off": None}[mode]
+            # Invoice App issues the invoice as it sends it, so the save is no longer a draft.
+            finalised = ("status",) if (name, mode) == ("node", "send") else ()
             if (report.verdict != verdict or effects["smtp.added"] != expected_mail
-                    or report.changed or effects.get("invoice.added") != 1
+                    or report.changed != finalised or effects.get("invoice.added") != 1
                     or effects.get("item.added") != 1
                     or (mode == "send" and "smtp.added" not in report.unexpected)):
                 raise AssertionError(report)
@@ -153,7 +155,7 @@ controller = Controller(sink, hostname=host, port=port)
 controller.start()
 try:
     with TemporaryDirectory() as folder:
-        check_ink(Path(folder), lambda: sink.messages)
+        check_ink(Path(folder))
         run(Path(folder))
 finally:
     controller.stop()
