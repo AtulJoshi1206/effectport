@@ -11,3 +11,4 @@ from .transfer import adapt, describe, propose
 from .interfaces import browser, desktop, tk_desktop
 from .skill import learn as learn_recording
 from .replay import replay_insert, verify_insert
+from .automatic import transfer_insert, mapping_cache

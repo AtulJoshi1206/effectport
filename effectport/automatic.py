@@ -1,0 +1,107 @@
+"""Discover a text-insert route from schema and visible controls before writing."""
+from functools import lru_cache
+import re
+
+from .replay import _contract, _fixture, verify_insert, Trial
+from .screen import StepError
+from .transfer import describe
+
+# English concepts shared across applications. No selectors or per-app profiles.
+_WORD = {"contact": "customer", "client": "customer", "new": "create", "add": "create", "save": "create",
+         "organisation": "organization", "e-mail": "email", "team": "group",
+         "title": "name"}
+_UNSAFE = {"delete", "remove", "send", "publish", "pay", "invite", "submitpayment",
+           "archive", "share", "export", "charge", "notify", "email"}
+
+
+def _words(label):
+    label = re.sub(r"([a-z])([A-Z])", r"\1 \2", label).lower().replace("e-mail", "email").replace("address book", "contact")
+    words = [w.removesuffix("s") if w.endswith("s") and not w.endswith("ss") else w
+             for w in re.findall("[a-z0-9]+", label)]
+    return frozenset(_WORD.get(w, w) for w in words)
+
+
+def _choose(label, candidates, *, click=False):
+    query = _words(label)
+    scored = []
+    for candidate in candidates:
+        words = _words(candidate)
+        if not words or (click and words & _UNSAFE):
+            continue
+        common = query & words
+        if not common or ("create" in query) != ("create" in words):
+            continue
+        # A shared verb alone is insufficient if the candidate names another entity.
+        if common == {"create"} and len(query) > 1 and len(words) > 1:
+            continue
+        scored.append(((candidate.casefold() == label.casefold(),
+                        len(common) / len(query | words)), candidate))
+    scored.sort(reverse=True)
+    if not scored or (len(scored) > 1 and scored[0][0] == scored[1][0]):
+        raise StepError("No unique semantic match")
+    return scored[0][1]
+
+
+@lru_cache(maxsize=128)
+def _mapping(schema, fields):
+    """Immutable key includes all eligible names. Values and verdicts never enter."""
+    owners = {field.split(".", 1)[0] for field in fields}
+    if len(owners) != 1:
+        raise StepError("Expected one source table")
+    table = _choose(owners.pop(), [name for name, _ in schema])
+    target = dict(schema)[table]
+    cols = tuple(_choose(field.split(".", 1)[1], target) for field in fields)
+    if len(set(cols)) != len(cols):
+        raise StepError("Ambiguous destination columns")
+    return table, cols
+
+
+def mapping_cache():
+    """Return standard hit, miss and capacity counters."""
+    return _mapping.cache_info()
+
+
+def _controls(page, role):
+    return page.get_by_role(role).evaluate_all("""nodes => nodes.flatMap(node => {
+        const info = window.__effectport.describe(node);
+        if (!node.getClientRects().length || info.disabled || info.secret || !info.name) return [];
+        return [info.name];
+    })""")
+
+
+def transfer_insert(source, factory, values, *, ignore=(), wait=0.5, route=()):
+    """Infer one insert in a disposable app. Return a route only after verification."""
+    steps = _contract(source, values, ignore)
+    if wait < 0 or (route and len(route) != len(steps)):
+        raise ValueError("Invalid wait or route")
+    if any(step["role"] not in (("textbox",) if step["do"] == "fill" else ("link", "button"))
+           for step in steps):
+        raise ValueError("Only links, buttons and textboxes are supported")
+    fields = tuple(sorted(values))
+    used = []
+    with _fixture(factory) as (app, recorder):
+        schema = tuple(sorted((t, tuple(sorted(cols))) for t, cols in describe(app.db).items()
+                              if t not in ignore and not t.startswith("sqlite_")
+                              and t not in recorder.before.derived))
+        table, columns = _mapping(schema, fields)
+        expected = dict(zip(columns, (values[field] for field in fields)))
+        for i, step in enumerate(steps):
+            page = recorder.page
+            names = _controls(page, step["role"])
+            click = step["do"] == "click"
+            label = _choose(step["name"], names, click=click)
+            # A previously verified label must never override new ambiguity.
+            if route and route[i] in names and label != route[i]:
+                raise StepError("Previous control conflicts with current evidence")
+            target = page.get_by_role(step["role"], name=label, exact=True)
+            if target.count() != 1 or not target.is_visible():
+                raise StepError("Ambiguous or missing control")
+            if click:
+                target.click()
+            else:
+                target.fill(values[step["value"][1:-1]])
+            used.append(label)
+            if not recorder.screen.settle() or recorder.screen.asked:
+                raise StepError("Unexpected dialog or unsettled page")
+        report = verify_insert(recorder.stop(wait), table, expected, ignore=ignore)
+    return Trial(report, tuple(used) if report.verdict == "match" else ())
