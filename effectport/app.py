@@ -6,12 +6,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from .core import Action
-from .mail import observe_with_mail
+from .plugins import CounterPlugin, observe_counters
 from .observe import normalize, read_fields
 
 
 class App:
-    def __init__(self, db, profile, *, count=None, wait_seconds=0.5):
+    def __init__(self, db, profile, *, count=None, wait_seconds=0.5, plugins=()):
         self.db = Path(db).resolve(strict=True)
         # A bare name always means a bundled profile, so a file that happens to
         # share the name in the working folder cannot replace it.
@@ -49,6 +49,7 @@ class App:
             raise ValueError("State the expected status for save draft")
         self.table = next(k for k, v in self.tables.items() if v == "invoice")
         self.count = count
+        self.plugins = tuple(plugins)
         self.wait_seconds = wait_seconds
 
     def ids(self):
@@ -71,7 +72,7 @@ class App:
         return data
 
     def observe(self, action):
-        raw = observe_with_mail(self.db, action, count=self.count,
+        raw = observe_counters(self.db, action, plugins=(CounterPlugin("smtp", self.count), *self.plugins),
                                 wait_seconds=self.wait_seconds, ignore=self.ignore)
         return normalize(raw, self.tables)
 
