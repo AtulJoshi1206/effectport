@@ -81,6 +81,11 @@ def read(db):
                 continue
             info = con.execute(f"PRAGMA table_info({_quote(name)})").fetchall()
             keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
+            # SQLite allows an empty key unless the column is INTEGER PRIMARY KEY. Such a
+            # key names no record, so the table falls back to SQLite's own row number.
+            if keys and con.execute(f"SELECT 1 FROM {_quote(name)} WHERE " + " OR ".join(
+                    f"{_quote(key)} IS NULL" for key in keys) + " LIMIT 1").fetchone():
+                keys = []
             prefix = ""
             if not keys:
                 names = {r[1].lower() for r in con.execute(f"PRAGMA table_xinfo({_quote(name)})")}
