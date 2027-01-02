@@ -1,6 +1,6 @@
 """Profile-driven checks for disposable, single-invoice databases."""
 from ._json import loads
-import sqlite3
+from ._sqlite import reader
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
@@ -55,7 +55,7 @@ class App:
     def ids(self):
         def quote(name):
             return '"' + name.replace('"', '""') + '"'
-        with closing(sqlite3.connect(self.db.as_uri() + "?mode=ro", uri=True)) as con:
+        with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
             return [r[0] for r in con.execute(
                 f"SELECT t.{quote(self.key)} FROM {quote(self.table)} AS t")]
 
@@ -86,6 +86,10 @@ class App:
         if name == "delete draft":
             if len(ids) != 1:
                 raise ValueError("Use one disposable draft")
+            items = next(k for k, v in self.tables.items() if v == "item")
+            with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
+                quoted = items.replace('"', '""')
+                has_items = con.execute(f'SELECT 1 FROM "{quoted}" LIMIT 1').fetchone() is not None
             before = self._row(ids[0])
             if before.get("status") != "draft" or before.get("deleted") is not None:
                 raise ValueError("Expected an active draft")
@@ -98,6 +102,8 @@ class App:
             added = set(current).difference(ids)
             effects["status"] = self._row(added.pop()).get("status") if len(added) == 1 else None
         if name == "delete draft":
+            if not has_items:
+                effects["item.present"] = None
             retained = self.ids() == ids
             after = self._row(ids[0]) if retained else {}
             effects["retained"] = retained

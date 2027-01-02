@@ -24,10 +24,11 @@ def check_insert(expected: dict, observed: dict) -> dict:
     if (not isinstance(expected, dict) or set(expected) != {"table", "fields"}
             or not isinstance(expected["table"], str) or not expected["table"].strip()
             or not isinstance(expected["fields"], dict)
-            or not isinstance(observed, dict) or not isinstance(observed.get("changes"), list)):
+            or not isinstance(observed, dict) or "changes" not in observed
+            or (observed["changes"] is not None and not isinstance(observed["changes"], list))):
         raise ValueError("Supply table and fields plus recording changes")
     compare(expected["fields"], {})
-    for change in observed["changes"]:
+    for change in observed["changes"] or ():
         if (not isinstance(change, dict) or not isinstance(change.get("table"), str)
                 or not change["table"].strip()
                 or change.get("op") not in ("add", "remove", "update", "create", "drop")
@@ -36,6 +37,8 @@ def check_insert(expected: dict, observed: dict) -> dict:
     mail = observed.get("mail")
     if mail is not None and (type(mail) is not int or mail < 0):
         raise ValueError("Use a nonnegative mail count or null")
+    if observed["changes"] is None:
+        return evaluate({"inserts": 1, "mail": 0}, {"inserts": None, "mail": mail})
     evidence = Recording([], observed["changes"], mail=mail)
     report = verify_insert(evidence, expected["table"], expected["fields"])
     return {"verdict": report.verdict, **{k: list(v) for k, v in asdict(report).items()}}
