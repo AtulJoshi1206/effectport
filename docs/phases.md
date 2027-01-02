@@ -3,7 +3,7 @@
 This is what the research preview on main does and does not do yet. Use a checkout
 with Python 3.12 and Chrome or Chromium. The earlier PyPI alpha has a smaller API.
 
-## Try a transfer
+## Try word matching
 
 In an isolated test environment, run from the repository root
 
@@ -39,8 +39,8 @@ Each step is measured against the rule set for it, not against what its tests co
 | --- | --- | --- | --- |
 | 7 | A different recording produces a different skill | Partial | Holds for [five recordings on Invoice Machine](../integration/learn.py), with [private values hidden](../tests/test_private.py). All were scripted. No person has recorded a task |
 | 8 | Three different actions work, with no expected result written for any of them | Done | [Four tasks on Invoice Machine](../integration/learn.py) are each learned once and judged again with other values. The expected result comes from the recording, and a [test](../tests/test_skill.py) checks that the code names no task. Used in the app it was recorded in |
-| 9 | An AI performs the task in a new app, compared with name matching and with the same AI without the skill | Done | Claude did four tasks learned on Invoice Machine in Inkvoice and Invoice App, [24 of 24 runs](../integration/results/transfer.jsonl). **The same Claude without the skill also did 24 of 24**, so the demonstrated steps did not help it. Name matching did 1 of 8. Both apps were known while this was built |
-| 10 | Catches a wrong record, duplicate, changed value, late change, extra email and an AI that did nothing, among many records | Done | [56 faults and controls](../integration/faults.py) in Inkvoice and Invoice App, each with 60 clients and 90 invoices. CI runs them all. A change that comes after the waiting time is missed |
+| 9 | An AI performs the task in a new app, compared with name matching and with the same AI without the skill | Partial | Claude did four tasks learned on Invoice Machine in Inkvoice and Invoice App, [24 of 24 runs](../integration/results/transfer.jsonl). **The same Claude without the skill also did 24 of 24**, so the demonstrated steps did not help it. Name matching did 1 of 8. Both apps were known while this was built |
+| 10 | Catches a wrong record, duplicate, changed value, late change, extra email and an AI that did nothing, among many records | Partial | [56 faults and controls](../integration/faults.py) in Inkvoice and Invoice App, each with 60 clients and 90 invoices. CI runs them all. A change that comes after the waiting time is missed |
 | 11 | The whole app runs isolated, with only the test mail server in reach | Done | [Three real apps](../integration/whole_apps.py) run whole in [a sandbox](../effectport/sandbox.py) on macOS and Linux. A probe inside cannot reach the internet or touch host files, and [the same probe outside can](../tests/test_sandbox.py). Windows is not supported |
 | 12 | Every transferred task gets a verdict, and missing evidence is never a match | Done | All [56 transfer runs](../integration/results/transfer.jsonl) got the right verdict, with no false match. Unmeasured mail gives `unknown` in every task |
 | 13 | Retries in a fresh sandbox, with a limit, and saves what worked | Done | Claude repaired [a renamed button in both apps and a moved field](../integration/results/repair.json), each on the first of three tries. When the app was changed to delete for good, nothing was saved. The expected result is [checked to be the same](../tests/test_route.py) before and after |
@@ -60,7 +60,7 @@ in an arbitrary app. Missing Inkvoice mail evidence still prevents promotion.
 | 15 | Browser adapter | Real Chromium in CI |
 | 16 | Experimental native label evidence | [Win32, AppKit, GTK](../integration/native.py) and [Tk](../integration/desktop.py) |
 | 17 | Embedding adapters | [Local models](transfer.md) and [installed provider SDKs](../integration/providers.py) |
-| 18 | Read-only MCP tools | [Stdio client](../integration/interfaces.py) |
+| 18 | MCP observation (Partial) | Launch-configured SQLite and local SMTP only.  [Stdio client](../integration/interfaces.py) |
 | 19 | Bounded schema and vector caches | [Cache and failure tests](../tests/test_replay.py) and [request counts](../integration/providers.py) |
 | 20 | CLI with machine-readable results | [Exit codes and input errors](../tests/test_tools.py) |
 

@@ -1,9 +1,9 @@
 # Operating EffectPort
 
-## Scope for 0.3.0rc1
+## Scope for 0.3.0a1
 
-Use the comparison library, CLI or stdio MCP tools on already collected, approved
-evidence. The base install requires Python 3.10 or later and has no third-party
+Use the CLI for supplied evidence. The MCP server reads its own configured
+database before and after each action. The base install requires Python 3.10 or later and has no third-party
 runtime dependencies. Install the reviewed wheel in an isolated environment and
 pin its version and digest in your application's lock file.
 
@@ -76,7 +76,7 @@ platform, provider and real-app jobs. Review the CI artifacts and release notes.
 The manual **Publish verified package** workflow requires main and an exact
 version. It repeats CI and publishes only that run's two verified files via
 the PyPI trusted publisher, environment `pypi`. Reserve release approval for
-maintainers. Test the release candidate on a small opt-in workload before widening
+maintainers. Test the alpha on a small opt-in workload before widening
 rollout. Roll back by pinning the previous known-good version. For an incorrect
 published artifact, yank it on PyPI and release a new version. Versions cannot
 be reused. Keep production execution disabled throughout these checks.

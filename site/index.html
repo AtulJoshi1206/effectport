@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>EffectPort · Check what changed</title>
+<meta property="og:image" content="https://raw.githubusercontent.com/AtulJoshi1206/effectport/main/site/social.png">
+<meta property="og:title" content="EffectPort · Verify AI actions">
 <link rel="icon" href="icon.svg">
 <meta name="description" content="Compare what AI workflows actually changed in different applications. Try 30 examples and run the open source Python library.">
 <link rel="stylesheet" href="style.css">
@@ -17,8 +19,8 @@
 <main id="top">
 <section class="hero">
 <div><span class="eyebrow">OPEN SOURCE &nbsp; / &nbsp; PYTHON</span>
-<h1>Same action.<br>Different <em>effects.</em></h1>
-<p>One billing app moves a draft to the trash. Another removes it and its items. EffectPort checks what an AI workflow changed before you reuse it elsewhere.</p>
+<h1>Your AI agent says “done”.<br><em>Was it?</em></h1>
+<p>Check what changed in SQLite and a test inbox. Two apps can both say “deleted” when only one lets you restore the invoice.</p>
 <a class="cta" href="#lab">Try a comparison ↓</a>
 </div>
 <figure><div class="cap">Real app comparison</div>
@@ -36,11 +38,11 @@
 <div class="foot"><button id="export" type="button">Download example ↓</button><span>30 cases · No uploads</span></div>
 </div><p class="note">A match covers measured effects only. Review the results before acting on live data.</p></section>
 <section id="start"><span class="eyebrow">DEVELOPER GUIDE</span><h2>Run the same check in Python</h2>
-<p>Use Python 3.10+ in a virtual environment. Clone the repository and install from source for the latest features.</p>
-<pre><code>git clone https://github.com/AtulJoshi1206/effectport.git
-cd effectport
-python -m pip install .
-python demo.py</code></pre>
+<p>Use Python 3.10+ in a virtual environment. Install this alpha from source. The demo runs five simulated actions with local test data.</p>
+<pre><code>python -m pip install https://github.com/AtulJoshi1206/effectport/archive/refs/heads/main.zip
+effectport demo</code></pre>
+<details><summary>Watch the five simulated actions</summary><img class="film" src="demo.gif" loading="lazy" alt="Only moving the correct draft to trash matches. Permanent deletion, the wrong draft, extra email and doing nothing all fail."></details>
+<p>Try the selected playground case in Python.</p>
 <pre><code id="example"></code></pre>
 <div class="links"><a href="https://github.com/AtulJoshi1206/effectport/blob/main/docs/developers.md">SDK, CLI and MCP ↗</a>
 <a href="https://github.com/AtulJoshi1206/effectport/blob/main/docs/phases.md">Transfer demo ↗</a>

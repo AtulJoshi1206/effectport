@@ -48,7 +48,10 @@ def check_insert(expected: dict, observed: dict) -> dict:
 
 
 def cli():
-    parser = argparse.ArgumentParser(description=evaluate.__doc__)
+    if sys.argv[1:] == ["demo"]:
+        from .demo import main
+        return main()
+    parser = argparse.ArgumentParser(description=evaluate.__doc__, epilog='Run "effectport demo" for a short example.')
     parser.add_argument("--insert", action="store_true", help=check_insert.__doc__)
     parser.add_argument("expected", help="JSON file with required effects")
     parser.add_argument("observed", help="JSON file with observed effects")
