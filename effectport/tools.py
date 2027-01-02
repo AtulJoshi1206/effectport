@@ -64,18 +64,26 @@ def cli():
 
 
 def server():
+    from contextlib import nullcontext
     from mcp.server.fastmcp import FastMCP
+    from .mailbox import Mailbox
     from .monitor import Monitor
     from pathlib import Path
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", required=True)
     parser.add_argument("--contract", required=True)
+    parser.add_argument("--mail", metavar="PORT", type=int, help="Receive the app's email on this port of 127.0.0.1")
     args = parser.parse_args()
-    monitor = Monitor(args.database, loads(Path(args.contract).read_text(encoding="utf8")))
-    service = FastMCP("EffectPort")
-    service.tool()(monitor.begin_check)
-    service.tool()(monitor.finish_check)
-    service.run(transport="stdio")
+    contract = loads(Path(args.contract).read_text(encoding="utf8"))
+    with Mailbox(port=args.mail) if args.mail is not None else nullcontext() as mail:
+        if mail:
+            print(f"Send the app's email to {mail.host}:{mail.port}, and send one test message before the first check.",
+                  file=sys.stderr, flush=True)
+        monitor = Monitor(args.database, contract, mail)
+        service = FastMCP("EffectPort")
+        service.tool()(monitor.begin_check)
+        service.tool()(monitor.finish_check)
+        service.run(transport="stdio")
 
 
 if __name__ == "__main__":

@@ -35,8 +35,17 @@ is declared between the tables, the result is unknown. Write decimals as text, s
 The agent calls `begin_check("create")`, acts through a separate UI, then calls
 `finish_check(id)` once. Restart the process to abandon a pending check.
 Only committed SQLite differences between those calls count. Use an isolated
-database with one writer. No external email, actor identity or transient effects
-are verified. Keep the launch configuration and database access outside the agent.
+database with one writer. Actor identity and transient effects are not verified.
+
+**Email.** Add `--mail 2525` and point the app's mail settings at 127.0.0.1:2525.
+The server keeps what it receives and never passes it on. Send one test message from
+the app first. Until one has arrived, no email is unknown rather than zero. A contract
+expects no email unless it says `"mail": 1`. Without `--mail` the result is unknown,
+unless the contract says `"mail": "unmonitored"`, which every result then lists under
+ignored. Mail sent through a web service instead of SMTP is not seen.
+
+`finish_check` waits half a second for late saves and messages. Set `"wait_seconds"`
+from 0 to 60. Anything later is missed. Keep the launch configuration and database access outside the agent.
 
 ## Interface evidence
 

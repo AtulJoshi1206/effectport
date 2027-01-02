@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import smtplib
+import socket
 import sqlite3
 from contextlib import closing
 import subprocess
@@ -25,10 +27,17 @@ async def mcp_check():
         db = Path(root)/"noop.db"
         spec = Path(root)/"contract.json"
         spec.write_text(json.dumps(dict(action="create", table="customers", op="add", after={"name":"Demo"})))
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+
+        def send():
+            with smtplib.SMTP("127.0.0.1", port, timeout=5) as client:
+                client.sendmail("app@example.test", "someone@example.test", "Subject: Hello\r\n\r\nHello")
         with closing(sqlite3.connect(db)) as con:
             con.execute("CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT)")
             params = StdioServerParameters(command=shutil.which("effectport-mcp"),
-                args=["--database", str(db), "--contract", str(spec)])
+                args=["--database", str(db), "--contract", str(spec), "--mail", str(port)])
             async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:
                 await client.initialize()
                 tools = (await client.list_tools()).tools
@@ -36,7 +45,9 @@ async def mcp_check():
                     "begin_check":["action"], "finish_check":["id"]}
                 invented = dict(expected=contract, observed=dict(recording, mail=0))
                 assert (await client.call_tool("check_insert", invented)).isError
-                for write, verdict in [(False,"mismatch"), (True,"match")]:
+                # Silence proves nothing until the app has sent its first message.
+                for write, mail, verdict in [(True, False, "unknown"), (False, False, "mismatch"),
+                                             (True, True, "mismatch"), (True, False, "match")]:
                     begin = await client.call_tool("begin_check", {"action":"create"})
                     assert not begin.isError
                     token = begin.content[0].text
@@ -45,6 +56,8 @@ async def mcp_check():
                     else:
                         # Captured local SmolLM2 completion. No customer was created.
                         print("AI claim: I successfully created customer Demo.")
+                    if mail:
+                        send()
                     finish = await client.call_tool("finish_check", {"id":token})
                     assert not finish.isError, finish
                     result = json.loads(finish.content[0].text)
