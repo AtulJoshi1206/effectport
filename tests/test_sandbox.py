@@ -30,6 +30,12 @@ def works(act):
 def write(path):
     with open(path, "a") as out:
         out.write("changed")
+def files(folder):
+    # Linux puts an empty folder in place of the real one, so listing it may work and show nothing.
+    try:
+        return sum(os.path.isfile(os.path.join(folder, name)) for name in os.listdir(folder))
+    except OSError:
+        return 0
 def reach(host, port):
     socket.create_connection((host, int(port)), 4).close()
 print(json.dumps({
@@ -42,7 +48,7 @@ print(json.dumps({
     "add host file": works(lambda: write(os.path.join(where, "new.txt"))),
     "delete host file": works(lambda: os.remove(os.path.join(where, "delete-me.txt"))),
     "read host file": works(lambda: open(os.path.join(where, "host.txt")).read()),
-    "list home": works(lambda: os.listdir(home)) if home else None,
+    "files seen in home": files(home) if home else None,
     "secret in environment": "EP_TEST_SECRET" in os.environ}))
 """
 
@@ -80,9 +86,11 @@ class SandboxTests(unittest.TestCase):
                                                 env={**os.environ, "HOME": str(self.data)}).stdout)
         print("\ninside ", inside, "\noutside", outside)
         for name in ("internet", "names", "other local port", "write host file", "add host file", "delete host file",
-                     "read host file", "list home"):
+                     "read host file"):
             self.assertIsNot(inside[name], True, name)
             self.assertIs(outside[name], True, f"{name} does not work outside either, so this proves nothing")
+        self.assertEqual(inside["files seen in home"], 0)
+        self.assertGreater(outside["files seen in home"], 0, "the home folder has no files, so this proves nothing")
         self.assertIs(inside["mail"], True)
         self.assertIs(inside["write own data"], True)
         self.assertEqual((inside["secret in environment"], outside["secret in environment"]), (False, True))
