@@ -17,7 +17,8 @@ class SkippedTests(unittest.TestCase):
         self.addCleanup(self.con.close)
         self.con.executescript("CREATE TABLE docs(id INTEGER PRIMARY KEY, name);"
                                "CREATE VIRTUAL TABLE outbox USING fts5(body);")
-        self.goal = dict(action="save", op="add", table="docs", after={"name":"demo"})
+        self.goal = dict(action="save", op="add", table="docs", after={"name":"demo"},
+                         mail="unmonitored", wait_seconds=0)
 
     def insert(self):
         self.con.executescript("INSERT INTO docs(name) VALUES('demo'); INSERT INTO outbox VALUES('queued')")
@@ -63,7 +64,7 @@ class SkippedTests(unittest.TestCase):
         self.insert()
         result = watch.finish_check(ticket)
         self.assertEqual(result["verdict"], "match")
-        self.assertEqual(set(result["skipped"]), set(result["ignored"]))
+        self.assertEqual({*result["skipped"], "mail"}, set(result["ignored"]))
         with self.assertRaises(ValueError):
             Monitor(self.path, dict(self.goal, ignore=["docs"]))
         supplied = dict(mail=0, skipped=names, changes=[

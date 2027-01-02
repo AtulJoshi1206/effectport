@@ -1,10 +1,11 @@
-"""Single-flight SQLite checks owned by the launching process."""
+"""Single-flight checks of a SQLite database and a test mail server, owned by the launching process."""
 from dataclasses import asdict
 from itertools import permutations
 from pathlib import Path
 from secrets import token_urlsafe
 import sqlite3
 from threading import Lock
+from time import sleep
 
 from .changes import diff, read
 from .core import compare
@@ -25,16 +26,27 @@ class Monitor:
     """Checks one action against the changes its operator expects.
 
     A contract names one change, or lists several under "effects" for a record that
-    is saved together with others, such as an invoice and its lines.
+    is saved together with others, such as an invoice and its lines. It expects no
+    email unless "mail" says how many. Without a mail server to ask, that is unknown,
+    unless "mail" is "unmonitored", which every result then lists under ignored.
     """
 
-    def __init__(self, database, contract):
+    def __init__(self, database, contract, mail=None):
         self.db = Path(database).resolve(strict=True)
         contract = dict(contract)
         exclusions = contract.pop("ignore", [])
         self.action = contract.pop("action", None)
         if not isinstance(self.action, str) or not self.action.strip():
             raise ValueError("Missing table or action")
+        self.mail, self.sends = mail, contract.pop("mail", 0)
+        if self.sends == "unmonitored":
+            if mail is not None:
+                raise ValueError("A mail server is running, so its count cannot be left out")
+        elif type(self.sends) is not int or self.sends < 0:
+            raise ValueError('Expect a number of messages, or "unmonitored"')
+        self.wait = contract.pop("wait_seconds", 0.5)
+        if isinstance(self.wait, bool) or not isinstance(self.wait, (int, float)) or not 0 <= self.wait <= 60:
+            raise ValueError("Wait from 0 to 60 seconds")
         effects = contract.pop("effects") if "effects" in contract else [contract]
         if effects != [contract] and contract:
             raise ValueError("List every change under effects, or describe a single one")
@@ -69,25 +81,34 @@ class Monitor:
             if not self.tables <= before.keys():
                 raise ValueError("Target is unavailable")
             ticket = token_urlsafe(24)
-            self.pending = ticket, before
+            self.pending = ticket, before, len(self.mail.messages) if self.mail else 0
             return ticket
 
     def finish_check(self, id: str) -> dict:
-        """Consume an ID and compare independently observed database changes."""
+        """Consume an ID and compare independently observed database changes and email."""
         with self.lock:
             if not self.pending or self.pending[0] != id:
                 raise ValueError("Invalid or consumed ID")
-            _, before = self.pending
+            _, before, sent = self.pending
             self.pending = None
+            # Saves and messages that follow an action a moment later belong to it.
+            sleep(self.wait)
             try:
                 after = read(self.db)
             except (OSError, sqlite3.Error, ValueError):
                 result = compare({"database": True}, {}).coverage(before.derived, self.ignore)
             else:
-                result = self._report(before, after)
+                result = self._report(before, after, self._messages(sent))
             return {"verdict": result.verdict, **asdict(result)}
 
-    def _report(self, before, after):
+    def _messages(self, start):
+        """Messages since the start. None arriving is evidence only if one has arrived before."""
+        if self.mail is None:
+            return None
+        found = len(self.mail.messages) - start
+        return found if found or start or self.mail.proven else None
+
+    def _report(self, before, after, messages):
         routine, changes = set(), []
         for change in diff(before, after):
             if change.table in self.ignore:
@@ -106,6 +127,10 @@ class Monitor:
                 label = "" if count == 1 else f"{number}.{effect['table']}."
                 self._compare(effect, change, label, expected, actual)
             self._links(order, after, expected, actual)
+        if self.sends == "unmonitored":
+            routine.add("mail")
+        else:
+            expected["mail"], actual["mail"] = self.sends, messages
         report = compare(expected, actual).coverage(before.derived + after.derived, self.ignore)
         # Listed with the exclusions, so nothing that was set aside goes unseen.
         return report.coverage((), routine)

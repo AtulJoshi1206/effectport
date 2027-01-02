@@ -14,7 +14,8 @@ class MonitorTests(unittest.TestCase):
         self.addCleanup(self.con.close)
         self.con.executescript("CREATE TABLE clients(id INTEGER PRIMARY KEY, name, email);"
                                "INSERT INTO clients VALUES(1,'One','old');")
-        self.goal = dict(action="add", table="clients", op="add", after={"name":"Two"})
+        self.goal = dict(action="add", table="clients", op="add", after={"name":"Two"},
+                         mail="unmonitored", wait_seconds=0)
         self.watch = Monitor(self.db, self.goal)
 
     def test_no_op_and_replay(self):
@@ -68,7 +69,8 @@ class RoutineTests(unittest.TestCase):
         self.ignore = ["search"] + ["search_" + part for part in ("content", "data", "idx", "docsize", "config")]
 
     def check(self, sql, **contract):
-        watch = Monitor(self.db, {"action": "do", "ignore": self.ignore, **contract})
+        watch = Monitor(self.db, {"action": "do", "ignore": self.ignore, "mail": "unmonitored",
+                                  "wait_seconds": 0, **contract})
         ticket = watch.begin_check("do")
         con = sqlite3.connect(self.db)
         con.executescript(sql)
@@ -144,6 +146,76 @@ class RoutineTests(unittest.TestCase):
                          dict(effects=[one], ignore=["invoices"])]:
             with self.subTest(contract=contract), self.assertRaises(ValueError):
                 Monitor(self.db, {"action": "do", **contract})
+
+
+class MailTests(unittest.TestCase):
+    def setUp(self):
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.db = Path(root.name) / "app.db"
+        con = sqlite3.connect(self.db)
+        con.executescript("CREATE TABLE clients(id INTEGER PRIMARY KEY, name)")
+        con.close()
+        self.goal = dict(action="add", table="clients", op="add", after={"name": "Two"}, wait_seconds=0)
+
+    def insert(self):
+        con = sqlite3.connect(self.db)
+        con.executescript("INSERT INTO clients(name) VALUES('Two')")
+        con.close()
+
+    def check(self, server, act, **contract):
+        watch = Monitor(self.db, {**self.goal, **contract}, server)
+        ticket = watch.begin_check("add")
+        act()
+        return watch.finish_check(ticket)
+
+    @staticmethod
+    def send(mail):
+        import smtplib
+        with smtplib.SMTP(mail.host, mail.port, timeout=5) as client:
+            client.sendmail("a@example.test", "b@example.test", "Subject: x\r\n\r\nx")
+
+    def test_without_a_mail_server(self):
+        self.assertEqual(self.check(None, self.insert)["unknown"], ("mail",))
+        result = self.check(None, self.insert, mail="unmonitored")
+        self.assertEqual((result["verdict"], result["ignored"]), ("match", ("mail",)))
+
+    def test_silence_counts_only_after_a_message_has_arrived(self):
+        from effectport.mailbox import Mailbox
+
+        def both():
+            self.insert()
+            self.send(mail)
+        with Mailbox() as mail:
+            self.assertEqual(self.check(mail, self.insert)["unknown"], ("mail",))
+            self.assertEqual(self.check(mail, both)["changed"], ("mail",))  # A message is evidence by itself.
+            self.assertEqual(self.check(mail, self.insert)["verdict"], "match")
+            self.assertEqual(self.check(mail, both)["changed"], ("mail",))
+            self.assertEqual(self.check(mail, both, mail=1)["verdict"], "match")
+            self.assertEqual(self.check(mail, self.insert, mail=1)["changed"], ("mail",))
+
+    def test_late_save_and_late_message(self):
+        from threading import Timer
+        from effectport.mailbox import Mailbox
+
+        def later(act):
+            self.insert()
+            timer = Timer(0.1, act)
+            timer.start()
+            self.addCleanup(timer.join)
+        with Mailbox() as mail:
+            self.send(mail)
+            self.assertEqual(self.check(mail, lambda: later(self.insert), wait_seconds=0.5)["changed"], ("changes",))
+            self.assertEqual(self.check(mail, lambda: later(lambda: self.send(mail)), wait_seconds=0.5)["changed"], ("mail",))
+
+    def test_bad_settings(self):
+        from effectport.mailbox import Mailbox
+        for extra in [dict(mail=-1), dict(mail="none"), dict(mail=True), dict(wait_seconds=-1), dict(wait_seconds=61),
+                      dict(wait_seconds=True), dict(wait_seconds="1")]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                Monitor(self.db, {**self.goal, **extra})
+        with Mailbox() as mail, self.assertRaises(ValueError):
+            Monitor(self.db, {**self.goal, "mail": "unmonitored"}, mail)
 
 
 class ClockTests(unittest.TestCase):
