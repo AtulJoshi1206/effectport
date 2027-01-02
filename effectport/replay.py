@@ -22,6 +22,8 @@ def _contract(source, values, ignored):
     changes = [c for c in source.changes if c["table"] not in ignored]
     if len(changes) != 1 or changes[0]["op"] != "add" or type(source.mail) is not int or source.mail != 0:
         raise ValueError("Demonstrate one insert with measured zero mail")
+    if any(step.get("secret") for step in source.steps):
+        raise ValueError("Cannot transfer secret fields")
     skill = learn(source)
     if not values or values.keys() != skill.inputs.keys():
         raise ValueError("Supply all and only recorded fields")
@@ -98,7 +100,8 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
                 target.fill(values[step["value"][1:-1]])
             else:
                 target.click()
-            recorder.screen.settle()
+            if not recorder.screen.settle():
+                raise StepError("Page did not settle")
             if recorder.screen.asked:
                 raise StepError("Unexpected confirmation")
         result = verify_insert(recorder.stop(wait), table, fields, ignore=ignore)

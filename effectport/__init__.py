@@ -14,3 +14,4 @@ from .replay import replay_insert, verify_insert
 from .automatic import transfer_insert, mapping_cache, save_route, load_route
 from .native import gtk_labels, appkit_labels, win32_labels
 from .plugins import CounterPlugin, observe_counters
+from .invoice import invoice_goal

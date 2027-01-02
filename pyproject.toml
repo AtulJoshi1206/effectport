@@ -22,10 +22,11 @@ Issues = "https://github.com/AtulJoshi1206/effectport/issues"
 Releases = "https://pypi.org/project/effectport/#history"
 
 [tool.setuptools]
-packages = ["effectport"]
+packages = ["effectport", "effectport.profiles"]
 
 [tool.setuptools.package-data]
-effectport = ["profiles/*.json", "screen.js"]
+effectport = ["screen.js"]
+"effectport.profiles" = ["*.json"]
 
 [project.scripts]
 effectport = "effectport.tools:cli"
