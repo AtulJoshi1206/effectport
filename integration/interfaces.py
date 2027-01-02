@@ -6,7 +6,6 @@ from pathlib import Path
 import shutil
 import sqlite3
 from contextlib import closing
-from effectport.changes import read, diff
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -22,34 +21,36 @@ recording = {"changes":[{"table":"customers", "op":"add", "after":{"name":"Demo"
 
 
 async def mcp_check():
-    params = StdioServerParameters(command=shutil.which("effectport-mcp"))
-    async with stdio_client(params) as (reader, writer):
-        async with ClientSession(reader, writer) as client:
-            await client.initialize()
-            assert {x.name for x in (await client.list_tools()).tools} == {"evaluate", "check_insert"}
-            trial = await client.call_tool("check_insert", {"expected":contract, "observed":recording})
-            assert not trial.isError and "unknown" in str(trial.content)
-            with TemporaryDirectory() as root:
-                db = Path(root)/"noop.db"
-                with closing(sqlite3.connect(db)) as con:
-                    con.execute("CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT)")
-                before = read(db)
-                # First generated line from a local SmolLM2-135M-Instruct completion.
-                # No tools were available to the model. CI replays the captured text.
-                claim = "I successfully created customer Demo."
-                observed = {"claim":claim, "mail":0,
-                            "changes":[c.to_dict() for c in diff(before, read(db))]}
-                for changes, verdict in [(observed["changes"], "mismatch"), (None, "unknown")]:
-                    answer = await client.call_tool("check_insert", {
-                        "expected":contract, "observed":dict(observed, changes=changes)})
-                    assert not answer.isError, answer
-                    evidence = json.loads(answer.content[0].text)
-                    assert evidence["verdict"] == verdict, evidence
-                    print("MCP captured success claim", changes, evidence)
-            result = await client.call_tool("evaluate", {
-                "expected": {"amount": 100}, "observed": {"amount": 9}
-            })
-            assert not result.isError and "mismatch" in str(result.content)
+    with TemporaryDirectory() as root:
+        db = Path(root)/"noop.db"
+        spec = Path(root)/"contract.json"
+        spec.write_text(json.dumps(dict(action="create", table="customers", op="add", after={"name":"Demo"})))
+        with closing(sqlite3.connect(db)) as con:
+            con.execute("CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT)")
+            params = StdioServerParameters(command=shutil.which("effectport-mcp"),
+                args=["--database", str(db), "--contract", str(spec)])
+            async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as client:
+                await client.initialize()
+                tools = (await client.list_tools()).tools
+                assert {t.name: list(t.inputSchema["properties"]) for t in tools} == {
+                    "begin_check":["action"], "finish_check":["id"]}
+                invented = dict(expected=contract, observed=dict(recording, mail=0))
+                assert (await client.call_tool("check_insert", invented)).isError
+                for write, verdict in [(False,"mismatch"), (True,"match")]:
+                    begin = await client.call_tool("begin_check", {"action":"create"})
+                    assert not begin.isError
+                    token = begin.content[0].text
+                    if write:
+                        con.executescript("INSERT INTO customers(name) VALUES('Demo')")
+                    else:
+                        # Captured local SmolLM2 completion. No customer was created.
+                        print("AI claim: I successfully created customer Demo.")
+                    finish = await client.call_tool("finish_check", {"id":token})
+                    assert not finish.isError, finish
+                    result = json.loads(finish.content[0].text)
+                    print("MCP independent observation", result)
+                    assert result["verdict"] == verdict
+                    assert (await client.call_tool("finish_check", {"id":token})).isError
 
 
 with TemporaryDirectory() as folder:
@@ -58,6 +59,9 @@ with TemporaryDirectory() as folder:
     data.write_text(json.dumps(contract))
     observed.write_text(json.dumps(dict(recording, mail=0)))
     assert json.loads(subprocess.check_output(["effectport", "--insert", data, observed]))["verdict"] == "match"
+    observed.write_text(json.dumps(recording))
+    absent = subprocess.run(["effectport", "--insert", data, observed], capture_output=True)
+    assert absent.returncode == 3 and json.loads(absent.stdout)["verdict"] == "unknown"
     data.write_text('{"invoice": 1}')
     assert json.loads(subprocess.check_output(["effectport", data, data]))["verdict"] == "match"
 

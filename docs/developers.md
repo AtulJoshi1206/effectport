@@ -14,7 +14,16 @@ This intentionally returns 1. Exit codes are 0 for match, 1 for mismatch, 2 for 
 
 ## MCP
 
-Install `python -m pip install '.[mcp]'`. Configure a stdio client to launch the absolute path of the virtual environment's `effectport-mcp` executable with no arguments. It exposes `evaluate(expected, observed)` and `check_insert(expected, observed)` for inline dictionaries. There is no file access tool or execution tool. Supply only non-sensitive evidence.
+The operator installs the MCP extra and starts a dedicated stdio process with
+`effectport-mcp --database /absolute/app.db --contract /absolute/goal.json`.
+For example, use `{"action":"create","table":"customers","op":"add","after":{"name":"Demo"}}`.
+Use before for remove and both before and after for update. Identify the target
+in before. Only fields listed in after may change during an update.
+The agent calls `begin_check("create")`, acts through a separate UI, then calls
+`finish_check(id)` once. Restart the process to abandon a pending check.
+Only committed SQLite differences between those calls count. Use an isolated
+database with one writer. No external email, actor identity or transient effects
+are verified. Keep the launch configuration and database access outside the agent.
 
 ## Interface evidence
 
@@ -53,9 +62,9 @@ echo '{"changes":[{"op":"add","table":"customers","after":{"name":"Demo"}}],"mai
 effectport --insert contract.json recording.json
 ```
 
-The MCP equivalent is `check_insert(expected, observed)` with the same objects.
+The CLI insert mode compares supplied JSON. MCP instead observes SQLite directly.
 Omitting the mail count returns unknown if everything else matches. Every extra
-change is reported. Both interfaces rely on the supplied evidence.
+change is reported. Use trusted evidence for CLI comparisons.
 
 ## Native labels (experimental)
 

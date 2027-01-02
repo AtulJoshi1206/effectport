@@ -47,3 +47,10 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(self.watch.finish_check(ticket)["verdict"], "unknown")
         with self.assertRaises(ValueError):
             self.watch.finish_check(ticket)
+
+    def test_missing_column(self):
+        goal = dict(self.goal, after={"absent":"required"})
+        watch = Monitor(self.db, goal)
+        ticket = watch.begin_check("add")
+        self.con.executescript("INSERT INTO clients(name) VALUES('Two')")
+        self.assertEqual(watch.finish_check(ticket)["verdict"], "unknown")

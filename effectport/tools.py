@@ -1,4 +1,4 @@
-"""Read-only interfaces for supplied evidence. No shell or live action tools."""
+"""CLI comparison and operator-configured SQLite MCP checks. No shell or live action tools."""
 import argparse
 from dataclasses import asdict
 import json
@@ -62,9 +62,16 @@ def cli():
 
 def server():
     from mcp.server.fastmcp import FastMCP
+    from .monitor import Monitor
+    from pathlib import Path
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--database", required=True)
+    parser.add_argument("--contract", required=True)
+    args = parser.parse_args()
+    monitor = Monitor(args.database, loads(Path(args.contract).read_text(encoding="utf8")))
     service = FastMCP("EffectPort")
-    service.tool()(evaluate)
-    service.tool()(check_insert)
+    service.tool()(monitor.begin_check)
+    service.tool()(monitor.finish_check)
     service.run(transport="stdio")
 
 
