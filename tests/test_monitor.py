@@ -54,3 +54,93 @@ class MonitorTests(unittest.TestCase):
         ticket = watch.begin_check("add")
         self.con.executescript("INSERT INTO clients(name) VALUES('Two')")
         self.assertEqual(watch.finish_check(ticket)["verdict"], "unknown")
+
+
+class RoutineTests(unittest.TestCase):
+    """What a correct app also writes must not raise an alarm. What it hides must."""
+
+    def setUp(self):
+        from toy import create
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.db = Path(root.name) / "app.db"
+        create(self.db, {})  # 300 clients and 600 invoices.
+        self.ignore = ["search"] + ["search_" + part for part in ("content", "data", "idx", "docsize", "config")]
+
+    def check(self, sql, **contract):
+        watch = Monitor(self.db, {"action": "do", "ignore": self.ignore, **contract})
+        ticket = watch.begin_check("do")
+        con = sqlite3.connect(self.db)
+        con.executescript(sql)
+        con.close()
+        return watch.finish_check(ticket)
+
+    EDIT = dict(table="clients", op="update", before={"name": "Juniper Bakery North"}, after={"email": "n@x.example"})
+
+    def test_last_changed_time(self):
+        result = self.check("UPDATE clients SET email='n@x.example', updated_at=datetime('now') WHERE id=2", **self.EDIT)
+        self.assertEqual(result["verdict"], "match")
+        self.assertIn("clients.updated_at", result["ignored"])
+
+    def test_other_records_that_were_only_touched(self):
+        result = self.check("UPDATE clients SET email='n@x.example' WHERE id=2;"
+                            "UPDATE clients SET updated_at=datetime('now') WHERE id=3", **self.EDIT)
+        self.assertEqual(result["verdict"], "match")
+
+    def test_time_that_goes_back_or_means_something(self):
+        for extra, name in [("updated_at='2001-01-01 00:00:00'", "updated_at"), ("phone='5550147'", "phone")]:
+            with self.subTest(extra=extra):
+                result = self.check(f"UPDATE clients SET email='{name}@x.example', {extra} WHERE id=2",
+                                    **{**self.EDIT, "after": {"email": f"{name}@x.example"}})
+                self.assertEqual(result["unexpected"], ("changed." + name,))
+
+    def test_hidden_deletion_is_not_a_routine_time(self):
+        goal = dict(table="invoices", op="update", before={"number": "INV-0003"}, after={"status": "sent"})
+        result = self.check("UPDATE invoices SET status='sent', deleted_at=datetime('now') WHERE id=3", **goal)
+        self.assertEqual(result["unexpected"], ("changed.deleted_at",))
+
+    DRAFT = dict(effects=[
+        dict(table="invoices", op="add", after={"status": "draft", "total": 375}),
+        dict(table="invoice_items", op="add", after={"description": "Paint", "quantity": 3})])
+    BILL = "INSERT INTO invoices(id,number,status,client_id,total) VALUES(900,'INV-900','{}',2,375);"
+    LINE = "INSERT INTO invoice_items(invoice_id,description,quantity) VALUES({},'Paint',3);"
+
+    def test_invoice_with_its_line(self):
+        for sql, verdict, where in [
+                (self.BILL.format("draft") + self.LINE.format(900), "match", None),
+                (self.LINE.format(900) + self.BILL.format("draft"), "match", None),
+                (self.BILL.format("draft") + self.LINE.format(1), "mismatch", "2.invoice_items.linked"),
+                (self.BILL.format("draft") + self.LINE.format("NULL"), "mismatch", "2.invoice_items.linked"),
+                (self.BILL.format("sent") + self.LINE.format(900), "mismatch", "1.invoices.after.status"),
+                (self.BILL.format("draft"), "mismatch", "changes"),
+                (self.BILL.format("draft") + self.LINE.format(900) * 2, "mismatch", "changes")]:
+            with self.subTest(sql=sql):
+                self.setUp()
+                result = self.check(sql, **self.DRAFT)
+                self.assertEqual(result["verdict"], verdict, result)
+                self.assertEqual(result["changed"], (where,) if where else ())
+
+    def test_decimal_and_binary_columns(self):
+        for stored, wanted, verdict in [("375.0", 375, "match"), ("375.5", "375.5", "match"), ("375.5", 375, "mismatch"),
+                                        ("X'00'", 375, "mismatch")]:
+            with self.subTest(stored=stored):
+                con = sqlite3.connect(self.db)
+                con.executescript("CREATE TABLE IF NOT EXISTS bills(id INTEGER PRIMARY KEY, total REAL)")
+                con.close()
+                result = self.check(f"INSERT INTO bills(total) VALUES({stored})",
+                                    table="bills", op="add", after={"total": wanted})
+                self.assertEqual(result["verdict"], verdict)
+
+    def test_tables_that_declare_no_link_are_unknown(self):
+        goal = dict(effects=[dict(table="clients", op="add", after={"name": "Two"}),
+                             dict(table="outbox", op="add", after={"recipient": "x"})])
+        result = self.check("INSERT INTO clients(name) VALUES('Two'); INSERT INTO outbox(recipient) VALUES('x')", **goal)
+        self.assertEqual(result["verdict"], "unknown")
+
+    def test_bad_contracts(self):
+        one = self.DRAFT["effects"][0]
+        for contract in [dict(effects=[]), dict(effects=[one] * 7), dict(effects=[one], table="clients"),
+                         dict(effects=[dict(one, op="guess")]), dict(effects="invoices"), dict(effects=[None]),
+                         dict(effects=[one], ignore=["invoices"])]:
+            with self.subTest(contract=contract), self.assertRaises(ValueError):
+                Monitor(self.db, {"action": "do", **contract})

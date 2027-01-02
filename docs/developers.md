@@ -18,7 +18,20 @@ The operator installs the MCP extra and starts a dedicated stdio process with
 `effectport-mcp --database /absolute/app.db --contract /absolute/goal.json`.
 For example, use `{"action":"create","table":"customers","op":"add","after":{"name":"Demo"}}`.
 Use before for remove and both before and after for update. Identify the target
-in before. Only fields listed in after may change during an update.
+in before. Only fields listed in after may change during an update. A column
+named for edits, such as updated_at, may move forward. It is then listed under ignored.
+
+A record that is saved with others needs every change listed:
+
+```json
+{"action": "save draft", "effects": [
+  {"table": "invoices", "op": "add", "after": {"status": "draft", "total": 375}},
+  {"table": "invoice_items", "op": "add", "after": {"description": "Paint", "quantity": 3}}]}
+```
+
+The line must point to the new invoice through a declared foreign key. If no key
+is declared between the tables, the result is unknown. Write decimals as text, such as "375.5".
+
 The agent calls `begin_check("create")`, acts through a separate UI, then calls
 `finish_check(id)` once. Restart the process to abandon a pending check.
 Only committed SQLite differences between those calls count. Use an isolated
