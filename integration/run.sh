@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 python3.12 -m unittest discover -s tests
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    # Ubuntu stops ordinary users from isolating programs. This runner is thrown away afterwards.
+    command -v bwrap > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq bubblewrap > /dev/null; }
+    sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 checkout() {
@@ -12,7 +17,7 @@ checkout() {
 }
 checkout ink pigontech/inkvoice 7cd15cba3eb936bbd53ac415bd3eb7f4f2bf4a12
 cp integration/ink.ts "$work/ink/packages/backend/src/ep.ts"
-(cd "$work/ink" && bun install --frozen-lockfile --ignore-scripts)
+(cd "$work/ink" && bun install --frozen-lockfile --ignore-scripts && cd packages/frontend && bun run build)
 checkout node JlordS32/invoice-app 78d728cd8cc6a20cbc00505e2230729c1ac9f189
 checkout machine davidtorcivia/invoice-machine abc8b466fdb9e56a7dba1075ee292fc34365a410
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$work/uvcache}"
@@ -24,6 +29,7 @@ fi
 cp integration/app.ts "$work/node/ep.ts"
 cd "$work/node"
 npm ci --no-audit --no-fund --cache "$work/npm"
+npm run build
 cd "$work/machine/frontend"
 npm ci --no-audit --no-fund --cache "$work/npm"
 npm run build
@@ -31,6 +37,7 @@ cp -R dist ../invoice_machine/static
 ln -s "$work/venv" "$work/machine/.venv"
 cd "$work"
 "$work/venv/bin/python" "$root/integration/check.py" "$work/node" "$work/ink/packages/backend/src"
-# A missing browser must fail here rather than skip.
-EFFECTPORT_BROWSER=1 "$work/venv/bin/python" -m unittest discover -s "$root/tests"
+# A missing browser or sandbox must fail here rather than skip.
+EFFECTPORT_BROWSER=1 EFFECTPORT_SANDBOX=1 "$work/venv/bin/python" -m unittest discover -s "$root/tests"
 "$work/venv/bin/python" "$root/integration/learn.py" "$work"
+"$work/venv/bin/python" "$root/integration/whole_apps.py" "$work"
