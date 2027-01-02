@@ -35,7 +35,7 @@ It cannot establish generalization to unseen applications.
 
 | Step | Capability | Evidence |
 | --- | --- | --- |
-| 7 | Record browser demonstrations | [Five recordings on Invoice Machine](../integration/learn.py) |
+| 7 | Record browser demonstrations, with private values hidden | [Five recordings on Invoice Machine](../integration/learn.py) and [privacy checks](../tests/test_private.py) |
 | 8 | Replace demonstrated values with named inputs | [Repeated tasks and password handling](../tests/test_record.py) |
 | 9 | Transfer text inserts and propose reversible draft deletion mappings | [Admin demo](../integration/admin_transfer.py) and [transfer lab](transfer.md) |
 | 10 | Flag missing evidence, duplicate rows, changed values and late writes | [Browser and database checks](../tests/test_replay.py) |

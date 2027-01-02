@@ -106,8 +106,16 @@
     return "checked" in el ? el.checked : el.getAttribute("aria-checked") === "true";
   };
 
+  // A "show password" button turns the field into plain text, so remember what it was.
+  const masked = new WeakSet();
+  const isSecret = (el) => {
+    if (el.type === "password") masked.add(el);
+    return masked.has(el) || /(^|\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\s|$)/i
+      .test(el.getAttribute("autocomplete") || "");
+  };
+
   const describe = (el) => {
-    const secret = el.type === "password";
+    const secret = isSecret(el);
     const out = { role: role(el), name: name(el), in: place(el) };
     if (isField(el) && !/^(checkbox|radio|submit|button|reset|file|image)$/.test(el.type)) {
       out.value = secret ? "" : value(el);
@@ -233,8 +241,8 @@
   });
   const flush = () => {
     for (const [el, text] of typed) {
-      const secret = el.type === "password";
-      step(el, "fill", secret ? { value: "", secret: true } : { value: text });
+      // `hide` lets the recorder blank the same text elsewhere. It is never saved.
+      step(el, "fill", isSecret(el) ? { value: "", secret: true, hide: text } : { value: text });
     }
     typed.clear();
   };
@@ -243,7 +251,7 @@
   addEventListener("input", (event) => {
     const el = event.composedPath()[0];
     if (!event.isTrusted || !(el instanceof Element)) return;
-    if (isText(el)) { typed.delete(el); typed.set(el, value(el)); }
+    if (isText(el)) { isSecret(el); typed.delete(el); typed.set(el, value(el)); }
   }, true);
   addEventListener("change", (event) => {
     const el = event.composedPath()[0];

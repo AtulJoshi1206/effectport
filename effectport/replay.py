@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from .core import Report, compare
+from .private import CHANGED, HIDDEN
 from .screen import browser, StepError
 from .skill import learn
 
@@ -68,7 +69,9 @@ def verify_insert(recording, table, fields, *, ignore=()):
     if len(rows) == 1:
         for key, value in fields.items():
             expected["field." + key] = value
-            observed["field." + key] = rows[0].get(key)
+            found = rows[0].get(key)
+            # A hidden value cannot be compared, so it is missing evidence.
+            observed["field." + key] = None if found in (HIDDEN, CHANGED) else found
     result = compare(expected, observed)
     report = Report(result.changed, tuple(sorted(extra)), result.unknown)
     return report.coverage(recording.skipped, ignore)
