@@ -118,10 +118,11 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
 def _fixture(factory):
     from .record import Recorder
     with TemporaryDirectory() as root, factory(root) as app:
+        # macOS reaches its temporary folder through a link, so compare real paths.
         url = urlsplit(app.origin)
         if (url.scheme != "http" or url.hostname != "127.0.0.1" or not url.port
                 or app.origin != f"http://127.0.0.1:{url.port}"
-                or not Path(app.db).resolve().is_relative_to(root)):
+                or not Path(app.db).resolve().is_relative_to(Path(root).resolve())):
             raise ValueError("Use a dedicated loopback app and temporary database")
         with browser(app.origin) as page:
             # Guard the browser too. App-side network access still needs isolation.
