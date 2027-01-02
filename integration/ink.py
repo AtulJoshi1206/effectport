@@ -1,5 +1,6 @@
 """Run Inkvoice service actions from its backend source directory."""
 import os
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,7 @@ def check_ink(folder):
     print("ink save", saved.verdict, saved)
     [identity] = app.ids()
     original = app.values(identity)
+    (Path(folder) / "truth.json").write_text(json.dumps(original))
     print(original)
     deleted = app.check("delete draft", lambda: run(db, "delete", identity))
     print("ink delete", deleted.verdict, deleted)

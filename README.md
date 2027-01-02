@@ -143,3 +143,5 @@ Snapshots scan and hold all included rows in memory. Use small isolated database
 3. Compare transfer against starting from scratch on identical tasks. Publish wrong approvals, unnecessary blocks, unknowns, task success, time and total model cost including setup.
 
 See [Contributing](https://github.com/AtulJoshi1206/effectport/blob/main/CONTRIBUTING.md) for starter tasks. Licensed under [Apache 2.0](https://github.com/AtulJoshi1206/effectport/blob/main/LICENSE).
+
+See the [transfer lab](https://github.com/AtulJoshi1206/effectport/blob/main/docs/transfer.md) for experimental profile generation.

@@ -12,6 +12,7 @@ license = "Apache-2.0"
 
 [project.optional-dependencies]
 browser = ["playwright>=1.50"]
+learning = ["tokenizers==0.22.2", "onnxruntime>=1.20", "numpy>=1.26"]
 
 [project.urls]
 Homepage = "https://github.com/AtulJoshi1206/effectport"
