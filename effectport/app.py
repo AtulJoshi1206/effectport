@@ -92,7 +92,16 @@ class App:
             items = next(k for k, v in self.tables.items() if v == "item")
             with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
                 quoted = items.replace('"', '""')
-                has_items = con.execute(f'SELECT 1 FROM "{quoted}" LIMIT 1').fetchone() is not None
+                links = [r[3] for r in con.execute(f'PRAGMA foreign_key_list("{quoted}")')
+                         if r[2].casefold() == self.table.casefold() and r[4] in (None, self.key)]
+                cols = {r[1] for r in con.execute(f'PRAGMA table_info("{quoted}")')}
+                if not links and "invoice_id" in cols:
+                    links = ["invoice_id"]
+                has_items = False
+                if len(links) == 1:
+                    link = links[0].replace('"', '""')
+                    rows = con.execute(f'SELECT t."{link}" FROM "{quoted}" AS t LIMIT 2').fetchall()
+                    has_items = rows == [(ids[0],)]
         effects = self.observe(action)
         if name == "save draft":
             # Only one new record can be read without guessing which one was saved.
