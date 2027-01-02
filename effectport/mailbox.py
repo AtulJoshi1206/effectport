@@ -17,6 +17,12 @@ class _Session(StreamRequestHandler):
     def handle(self):
         if self.client_address[0] not in ("127.0.0.1", self.server.server_address[0]):
             return
+        try:
+            self.talk()
+        except OSError:
+            pass  # The app hung up. What it had finished sending is kept.
+
+    def talk(self):
         sender, people = "", []
         self.say("220 effectport test mail")
         while line := self.rfile.readline(65536):

@@ -55,14 +55,21 @@ class Screen:
         self.page.goto(path)
         self.settle()
 
-    def settle(self, quiet=180, limit=6000):
-        """Wait until requests have finished and the page has stopped changing."""
-        end = monotonic() + limit / 1000
-        while monotonic() < end:
-            still = self._call("() => window.__effectport.quiet()")
-            if still >= quiet and not self.pending:
-                return True
+    def settle(self, quiet=180, limit=6000, empty=2500):
+        """Wait until requests have finished and the page has stopped changing.
+
+        The quiet time starts now. A page reacts a moment after a click, so the quiet
+        before it says nothing. A page with nothing to use on it is still loading, up
+        to `empty` milliseconds.
+        """
+        begin = monotonic()
+        while monotonic() < begin + limit / 1000:
             self.page.wait_for_timeout(40)
+            still, usable = self._call("() => [window.__effectport.quiet(), "
+                                       "!!document.querySelector('a[href],button,input,select,textarea,[role=button]')]")
+            waited = 1000 * (monotonic() - begin)
+            if min(still, waited) >= quiet and not self.pending and (usable or waited >= empty):
+                return True
         return False
 
     def look(self):

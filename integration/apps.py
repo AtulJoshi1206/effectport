@@ -3,16 +3,14 @@
 This is test setup. Nothing here is used to perform or to check an action.
 """
 import json
-import os
 import shutil
-import socket
-import subprocess
 from contextlib import contextmanager
 from http.cookiejar import CookieJar
 from pathlib import Path
-from time import monotonic, sleep
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
+
+from effectport.sandbox import Sandbox
 
 RECIPES = Path(__file__).with_name("recipes")
 PASSWORD = "Synthetic-pass-1"
@@ -120,21 +118,21 @@ def fill_node(api):
 FILL = {"machine": fill_machine, "ink": fill_ink, "node": fill_node}
 
 
-def mail_machine(api, mail):
+def mail_machine(api, app):
     """It keeps its mail server in the database and refuses loopback addresses."""
     api.headers["X-CSRF-Token"] = api("GET", "/api/auth/status")["csrf_token"]
-    api("PUT", "/api/settings/smtp", dict(smtp_enabled=True, smtp_host=mail.host, smtp_port=mail.port,
+    api("PUT", "/api/settings/smtp", dict(smtp_enabled=True, smtp_host=app.mail_host, smtp_port=app.mail_port,
                                           smtp_from_email="me@lind-studio.example", smtp_use_tls=False))
     sent = next(row for row in api("GET", "/api/invoices") if row["status"] == "sent")
     api("POST", f"/api/invoices/{sent['id']}/send-email", dict(
         recipient_email="check@example.test", subject="Check", body="Check"))
 
 
-def mail_ink(api, mail):
+def mail_ink(api, app):
     api("POST", "/api/v1/settings/test-email", dict(to="check@example.test"))
 
 
-def mail_node(api, mail):
+def mail_node(api, app):
     api("POST", "/api/v1/email/test", dict(to="check@example.test"))
 
 
@@ -146,73 +144,37 @@ def recipe(name):
     return json.loads((RECIPES / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def free_port():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def ready(origin, path, process, limit=40):
-    opener = build_opener(ProxyHandler({}))
-    end = monotonic() + limit
-    while monotonic() < end:
-        if process.poll() is not None:
-            raise RuntimeError(f"The app stopped with code {process.returncode}")
-        try:
-            with opener.open(origin + path, timeout=2):
-                return
-        except (URLError, OSError):
-            sleep(0.1)
-    raise RuntimeError("The app did not start in time")
-
-
 @contextmanager
-def launch(name, code, data, *, port=None, wrap=(), log=None, mail=None):
-    """Run one app on a local port with its data in the given folder."""
-    plan, data = recipe(name), Path(data).resolve()
-    port = port or free_port()
-    origin = f"http://127.0.0.1:{port}"
-    fill = lambda text: text.format(port=port, data=data, origin=origin, password=PASSWORD,  # noqa: E731
-                                    mail_host=mail and mail.host, mail_port=mail and mail.port)
-    env = {"PATH": os.environ["PATH"], "HOME": str(data), "TMPDIR": str(data),
-           **{key: fill(text) for key, text in plan["env"].items() if mail or "{mail" not in text}}
-    with open(log or data / "app.log", "ab") as out:
-        for command in plan.get("prepare", []):
-            subprocess.run([*wrap, *map(fill, command)], cwd=code, env=env, stdout=out, stderr=out,
-                           check=True, timeout=60)
-        process = subprocess.Popen([*wrap, *map(fill, plan["command"])], cwd=code, env=env, stdout=out, stderr=out)
-        try:
-            ready(origin, plan["ready"], process)
-            yield origin, data / plan["database"]
-        finally:
-            process.terminate()
-            try:
-                process.wait(10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+def launch(name, code, data, *, mail=None):
+    """Run one app shut off from the internet and from this computer's files."""
+    plan = recipe(name)
+    env = {key: text.replace("{password}", PASSWORD) for key, text in plan["env"].items()}
+    with Sandbox(plan["command"], code=code, data=data, env=env, prepare=plan.get("prepare", []),
+                 ready=plan["ready"], mail=mail, list_parents=plan.get("list_parents", False)) as app:
+        app.db = app.data / plan["database"]
+        yield app
 
 
-def seed(name, code, folder, *, wrap=()):
+def seed(name, code, folder):
     """Make a filled copy of an app's data that every test can start from."""
     Path(folder).mkdir(parents=True)
-    with launch(name, code, folder, wrap=wrap) as (origin, _):
-        api = Api(origin)
+    with launch(name, code, folder) as app:
+        api = Api(app.origin)
         FILL[name](api)
         (Path(folder) / "session.json").write_text(json.dumps(api.session()), encoding="utf-8")
 
 
 @contextmanager
-def signed_in(name, code, filled, folder, *, wrap=(), mail=None):
+def signed_in(name, code, filled, folder, *, mail=None):
     """Start an app on its own copy of filled data and open a signed-in page."""
     from effectport.screen import browser
 
     shutil.copytree(filled, folder)
-    with launch(name, code, folder, wrap=wrap, mail=mail) as (origin, db):
+    with launch(name, code, folder, mail=mail) as app:
         session = json.loads((Path(folder) / "session.json").read_text(encoding="utf-8"))
         if mail:
-            api = Api(origin, {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in session["cookies"])})
-            if not mail.prove(lambda: SEND[name](api, mail)):
+            api = Api(app.origin, {"Cookie": "; ".join(f"{c['name']}={c['value']}" for c in session["cookies"])})
+            if not mail.prove(lambda: SEND[name](api, app)):
                 print(f"{name}: mail stays unknown. {mail.problem[:200]}", flush=True)
-        with browser(origin, storage=session) as page:
-            yield page, db
+        with browser(app.origin, storage=session) as page:
+            yield page, app.db

@@ -2,7 +2,6 @@
 
 Usage: python integration/learn.py <folder holding the app checkouts> [folder for the recordings]
 """
-import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -46,9 +45,9 @@ def draft(db, place):
                            "LIMIT 1 OFFSET ?", (place,)).fetchone()[0]
 
 
-def record(code, filled, folder, title, *, wrap=()):
+def record(code, filled, folder, title):
     task, *values = TASKS[title]
-    with apps.signed_in("machine", code, filled, Path(folder) / title, wrap=wrap) as (page, db):
+    with apps.signed_in("machine", code, filled, Path(folder) / title) as (page, db):
         if task == "delete_draft":
             values = [draft(db, 0)]
         recorder = Recorder(page, db)
@@ -58,12 +57,11 @@ def record(code, filled, folder, title, *, wrap=()):
         return recorder.stop()
 
 
-def again(code, filled, folder, title, skill, *, wrap=()):
+def again(code, filled, folder, title, skill):
     """Do a task with other values and judge it by what was learned from the first run."""
     values, inputs = AGAIN[title]
-    host = os.getenv("EFFECTPORT_BIND")  # Invoice Machine refuses a mail server on loopback.
-    with Mailbox(host or "127.0.0.1") as mail, apps.signed_in(
-            "machine", code, filled, Path(folder) / f"{title} again", wrap=wrap, mail=mail if host else None) as (page, db):
+    with Mailbox() as mail, apps.signed_in(
+            "machine", code, filled, Path(folder) / f"{title} again", mail=mail) as (page, db):
         if title == "delete draft":
             values = [draft(db, 1)]
             inputs = {"invoices.invoice_number": values[0]}
@@ -77,7 +75,7 @@ def again(code, filled, folder, title, skill, *, wrap=()):
     name = list(inputs)[-1]
     other = "1" if "price" in name else "someone else"
     return result, verify(skill, {**inputs, name: other}, before, after, mail=count), verify(
-        skill, inputs, before, before, mail=count), host
+        skill, inputs, before, before, mail=count), count is not None
 
 
 def main():
@@ -116,6 +114,9 @@ def main():
                 print(f"  asked for something else: {other.verdict} {other.reasons()}")
                 print(f"  nothing was done: {nothing.verdict} {nothing.reasons()}", flush=True)
                 gaps = () if measured else ("smtp.added",)
+                # Invoice Machine refuses a mail server on this computer. Linux gives it another address.
+                if sys.platform.startswith("linux") and not measured:
+                    raise AssertionError("Its mail was not measured")
                 if (right.report.changed, right.report.unexpected, right.report.unknown) != ((), (), gaps) \
                         or other.verdict != "mismatch" or nothing.verdict != "mismatch":
                     raise AssertionError(title)
