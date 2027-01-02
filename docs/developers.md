@@ -19,14 +19,14 @@ Install `python -m pip install '.[mcp]'`. Configure a stdio client to launch the
 ## Interface evidence
 
 - Browser: install `.[browser]` and use `effectport.browser(page, {"status": "#status"})` with a synchronous Playwright page.
-- Desktop: use `effectport.desktop(session, {"status": ("accessibility id", "status")})` with an existing compatible Appium/WebDriver session and selectors supported by its driver. The library does not install drivers or start a desktop. This adapter has mock coverage only. The native label APIs below have separate platform tests.
+- Desktop (experimental): use `effectport.desktop(session, {"status": ("accessibility id", "status")})` with an existing compatible Appium/WebDriver session and selectors supported by its driver. The library does not install drivers or start a desktop. This adapter has mock coverage only. The native label APIs below have separate platform tests.
 - Both read displayed text. Missing, hidden or ambiguous targets return None. Driver errors propagate. UI text alone cannot verify a database change.
 
 ## Embeddings
 
 `effectport.models.embedding_ranker(embed)` takes a callable returning one numeric vector per string. For example, pass `lambda text: client.embeddings.create(model=model, input=text).data[0].embedding` with your own compatible client. This shares schema names with the provider. Use the local MiniLM option in the transfer lab for private schemas. Each ranker caches up to 512 vectors in memory. Create a fresh ranker when switching models. No execution verdict is cached.
 
-## Desktop applications with Tk
+## Desktop applications with Tk (experimental)
 
 Call `effectport.tk_desktop(window, {"invoice": "status"})` in the GUI thread after
 the window has been displayed. Name a label with `tk.Label(window, name="status", text="Draft")`.
@@ -57,7 +57,7 @@ The MCP equivalent is `check_insert(expected, observed)` with the same objects.
 Omitting the mail count returns unknown if everything else matches. Every extra
 change is reported. Both interfaces rely on the supplied evidence.
 
-## Native labels
+## Native labels (experimental)
 
 Call these functions from the owning application on its UI thread. Each returns
 a mapping of evidence names to label text. Missing, hidden and duplicate labels

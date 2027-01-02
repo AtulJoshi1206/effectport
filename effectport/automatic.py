@@ -12,7 +12,7 @@ from .transfer import describe
 
 # English concepts shared across applications. No selectors or per-app profiles.
 _WORD = {"contact": "customer", "client": "customer", "new": "create", "add": "create", "save": "create",
-         "organisation": "organization", "e-mail": "email", "team": "group",
+         "organisation": "organization", "e-mail": "email", "team": "group", "bill": "invoice", "reference": "number",
          "title": "name"}
 _UNSAFE = {"delete", "remove", "send", "publish", "pay", "invite", "submitpayment",
            "archive", "share", "export", "charge", "notify", "email"}

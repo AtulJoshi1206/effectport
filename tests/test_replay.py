@@ -59,6 +59,45 @@ class Transfer(unittest.TestCase):
             self.assertEqual(trial.report.verdict, expected)
             self.assertFalse(trial.route)
 
+    def test_field_moves_above_name_into_a_new_parent(self):
+        from toy import Toy
+        from effectport import transfer_insert
+        from contextlib import contextmanager, closing
+        import sqlite3
+
+        class Moved(Toy):
+            def page(self, title, body):
+                if "input name=email" in body:
+                    body += """<script>
+                    const email = document.querySelector('input[name=email]');
+                    const box = document.createElement('fieldset');
+                    email.form.prepend(box);
+                    box.append(email.closest('label'));
+                    </script>"""
+                super().page(title, body)
+
+        @contextmanager
+        def target(folder):
+            with Server(folder, design="b") as app:
+                app.RequestHandlerClass = Moved
+                app.mail = lambda: 0
+                with browser(app.origin) as page:
+                    page.goto("/customers/new")
+                    field = page.locator("fieldset input[name=email]")
+                    self.assertTrue(field.is_visible())
+                    self.assertEqual(page.locator("form input").first.get_attribute("name"), "email")
+                yield app
+                with closing(sqlite3.connect(app.db)) as db:
+                    self.assertEqual(db.execute("SELECT full_name FROM customers WHERE contact_email=?",
+                                                ("new@example.test",)).fetchall(), [("New Ltd",)])
+
+        previous = self.trial()
+        self.assertEqual(previous.report.verdict, "match")
+        result = transfer_insert(self.source, target,
+            {"clients.name":"New Ltd","clients.email":"new@example.test"},
+            ignore=("audit_log",), route=previous.route)
+        self.assertEqual(result.report.verdict, "match")
+
     def test_unknown_label(self):
         with self.assertRaises(StepError):
             self.trial(labels={"create":"Publish"})

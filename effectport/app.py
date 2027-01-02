@@ -1,6 +1,6 @@
 """Profile-driven checks for disposable, single-invoice databases."""
 from ._json import loads
-import sqlite3
+from ._sqlite import reader
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
@@ -55,7 +55,7 @@ class App:
     def ids(self):
         def quote(name):
             return '"' + name.replace('"', '""') + '"'
-        with closing(sqlite3.connect(self.db.as_uri() + "?mode=ro", uri=True)) as con:
+        with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
             return [r[0] for r in con.execute(
                 f"SELECT t.{quote(self.key)} FROM {quote(self.table)} AS t")]
 
@@ -89,6 +89,21 @@ class App:
             before = self._row(ids[0])
             if before.get("status") != "draft" or before.get("deleted") is not None:
                 raise ValueError("Expected an active draft")
+            items = next(k for k, v in self.tables.items() if v == "item")
+            with closing(reader(self.db.as_uri() + "?mode=ro")) as con:
+                quoted = items.replace('"', '""')
+                links = [r[3] for r in con.execute(f'PRAGMA foreign_key_list("{quoted}")')
+                         if r[2].casefold() == self.table.casefold() and r[4] in (None, self.key)]
+                cols = {r[1] for r in con.execute(f'PRAGMA table_info("{quoted}")')}
+                if not links:
+                    conventional = self.table.removesuffix("s") + "_id"
+                    if conventional in cols:
+                        links = [conventional]
+                has_items = False
+                if len(links) == 1:
+                    link = links[0].replace('"', '""')
+                    rows = con.execute(f'SELECT t."{link}" FROM "{quoted}" AS t LIMIT 2').fetchall()
+                    has_items = rows == [(ids[0],)]
         effects = self.observe(action)
         if name == "save draft":
             # Only one new record can be read without guessing which one was saved.
@@ -98,6 +113,8 @@ class App:
             added = set(current).difference(ids)
             effects["status"] = self._row(added.pop()).get("status") if len(added) == 1 else None
         if name == "delete draft":
+            if not has_items:
+                effects["item.present"] = None
             retained = self.ids() == ids
             after = self._row(ids[0]) if retained else {}
             effects["retained"] = retained

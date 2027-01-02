@@ -1,5 +1,5 @@
 """Read committed SQLite state in small, isolated test databases."""
-import sqlite3
+from ._sqlite import reader, parameter
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
@@ -22,10 +22,11 @@ def read_fields(db, table, fields, *, key, identity):
     if not fields:
         raise ValueError("Select at least one field")
     uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as con:
+    with closing(reader(uri)) as con:
         columns = ", ".join("t." + quote(col) for col in fields.values())
+        placeholder, identity = parameter(identity)
         rows = con.execute(
-            f"SELECT {columns} FROM {quote(table)} AS t WHERE t.{quote(key)} = ? LIMIT 2",
+            f"SELECT {columns} FROM {quote(table)} AS t WHERE t.{quote(key)} = {placeholder} LIMIT 2",
             (identity,),
         ).fetchall()
     if len(rows) > 1:
@@ -40,7 +41,7 @@ def snapshot(db, *, ignore=()) -> Snapshot:
     excluded = set(ignore)
     uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
     state = {}
-    with closing(sqlite3.connect(uri, uri=True)) as con:
+    with closing(reader(uri)) as con:
         con.execute("BEGIN")
         names = con.execute(
             "SELECT name FROM sqlite_master WHERE type='table' "

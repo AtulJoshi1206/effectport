@@ -1,5 +1,5 @@
 """Row-level changes between two reads of a SQLite database."""
-import sqlite3
+from ._sqlite import reader
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,7 +50,7 @@ def read(db):
     """Read every table in one transaction. Search indexes are listed, not read."""
     state = State()
     uri = Path(db).resolve(strict=True).as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=10)) as con:
+    with closing(reader(uri, timeout=10)) as con:
         con.execute("BEGIN")
         found = con.execute("SELECT name, sql FROM sqlite_master WHERE type='table' "
                             "AND name NOT GLOB 'sqlite_*' ORDER BY name").fetchall()

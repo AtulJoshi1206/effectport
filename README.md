@@ -26,7 +26,7 @@ def test_delete(database, delete_draft, count_test_emails):
     return app.check("delete draft", delete_draft)
 ```
 
-Use an isolated test database containing exactly one active draft and one item. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. The benchmark separately tests actual restoration.
+Use an isolated test database containing exactly one active draft and one item. Deletion checks need one item linked by a single foreign key to the invoice or by a conventional column such as invoice_id or bill_id. Missing or ambiguous item evidence is unknown. Supply a trusted, zero-argument action and a dedicated SMTP counter. This executes the callback once and cannot undo it. Without a mail counter, missing evidence is reported as unknown. The benchmark separately tests actual restoration.
 
 For `delete draft`, a match means the row is still there, its deletion marker is set, and its status, number, currency and amount are unchanged. A changed field is reported by name, such as `amount.changed`. If the profile maps no deletion column, a retained row is reported as unknown.
 
@@ -137,6 +137,8 @@ assert report.changed == ("emails_queued",)
 A known mismatch takes priority over missing evidence. Both appear in the report. Use consistent names and units across apps. Use integer minor units for money and only record zero when a working observer measured zero.
 
 ## Scope and safety
+
+Desktop integrations are experimental on every platform. CI uses synthetic windows. The insert runner handles simple forms. A separate [change experiment](https://github.com/AtulJoshi1206/effectport/blob/main/tests/test_change_transfer.py) handles email edits and moving drafts to trash on two synthetic designs. It cannot guarantee restoration. Both runners use written browser code. MCP checks caller-provided evidence and cannot authenticate it. An empty change list means an observed no-op. Use `"changes": null` for unavailable change evidence. Treat recordings as sensitive, including database changes and related records.
 
 Snapshots scan and hold all included rows in memory. Use small isolated databases without concurrent writers. Net counts cannot verify amounts, draft status, transient writes, delayed jobs or direct network calls. A match alone cannot establish that a live action is safe.
 
