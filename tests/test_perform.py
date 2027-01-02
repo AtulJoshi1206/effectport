@@ -8,7 +8,7 @@ from effectport import mapping, perform
 from effectport.changes import read
 from effectport.claude import Claude, ModelError, Reply, answer
 from effectport.skill import learn
-from effectport.verify import verify
+from effectport.verify import Profile, verify
 from test_record import needs_browser
 from test_skill import EMAIL, NAME, SkillCase
 from toy import NAMES, create
@@ -73,6 +73,28 @@ class MappingTests(SkillCase):
         self.assertIn("customers (0 records): id integer, full_name text, contact_email text", mapping.tables(state))
         profile, _ = mapping.ask(self.add(), state, Fake(self.GOOD))
         self.assertEqual(profile.columns[NAME], "customers.full_name")
+
+    def test_only_a_log_can_be_set_aside(self):
+        """Even if a model says so. Something that matters could be written to any other table."""
+        for name, log in [("audit_log", True), ("InvoiceEvents", True), ("change_history", True), ("activity", True),
+                          ("credit_notes", False), ("catalog", False), ("email_log", False), ("payment_events", False),
+                          ("journal", False), ("comments", False), ("outbox", False)]:
+            self.assertEqual(mapping.is_log(name), log, name)
+
+    def test_a_translated_state_is_never_a_match(self):
+        """A model that reads "draft" as "sent" would let a finalised invoice pass."""
+        skill = self.draft()
+        given = {NAME: "Granite Bakery North", "invoice_items.description": "Sign", "invoice_items.quantity": "4",
+                 "invoice_items.unit_price": "10"}
+        sent = ["INV-0602", "sent", 6, 40, "Sign", 4, 10]
+        home = Profile.home(skill)
+        for stored, word, verdict in [("sent", "sent", "unknown"), ("DRAFT", "DRAFT", "match"), ("draft", "draft", "match"),
+                                      ("sent", "draft", "mismatch")]:
+            with self.subTest(stored=stored, word=word):
+                home.words = {"invoices.status": {"draft": word}}
+                sent[1] = stored
+                result = verify(skill, given, *self.run_sql(self.DRAFT, sent), home, mail=0)
+                self.assertEqual(result.verdict, verdict, result.reasons())
 
     def test_private_values_are_not_shown_to_the_model(self):
         self.run_sql("CREATE TABLE users(id INTEGER PRIMARY KEY, name, password_hash);"
