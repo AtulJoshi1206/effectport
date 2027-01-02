@@ -1,6 +1,8 @@
 # Release notes
 
-## 0.3.0rc1
+## 0.3.0a1 (unreleased)
+
+- Adds a local five-case demo and Python workflow assertions.
 
 - Adds browser demonstrations, experimental form transfer, native desktop label
   readers, model adapters, CLI and read-only MCP evidence tools.
