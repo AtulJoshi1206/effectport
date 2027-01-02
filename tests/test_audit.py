@@ -5,7 +5,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
-from effectport import App, compare, snapshot
+from effectport import App, compare, snapshot, read_fields
 from effectport.changes import read, diff
 from effectport.tools import check_insert
 
@@ -26,6 +26,9 @@ class Evidence(unittest.TestCase):
         before = read(self.db)
         self.assertEqual(len(before["docs"]), 2)
         self.sql("UPDATE docs SET name='changed' WHERE typeof(id)='text'")
+        identity = b"\x80\xff".decode(errors="surrogateescape")
+        self.assertEqual(read_fields(self.db, "docs", {"name":"name"}, key="id",
+                                     identity=identity), {"name":"changed"})
         change, = diff(before, read(self.db))
         self.assertEqual((change.op, change.columns), ("update", ("name",)))
 

@@ -41,7 +41,7 @@ It cannot establish generalization to unseen applications.
 | 10 | Flag missing evidence, duplicate rows, changed values and late writes | [Browser and database checks](../tests/test_replay.py) |
 | 11 | Run selected trials with networking disabled | [Docker runner](../integration/offline.sh) for synthetic insert and deletion trials |
 | 12 | Independently check stored effects and restoration | [App checks](../integration/check.py) and Django ORM assertion |
-| 13 | Repair renamed labels, collapsed fields and column mappings | [Route tests](../tests/test_replay.py) and [assignment checks](../tests/test_skills.py) |
+| 13 | Repair renamed labels, relocated or collapsed fields and column mappings | [Route tests](../tests/test_replay.py) and [assignment checks](../tests/test_skills.py) |
 
 The automatic path supports one inserted row of directly stored text fields,
 a similar sequence of links and buttons, English labels, and one level of native
@@ -49,6 +49,15 @@ HTML disclosure. It uses a small shared vocabulary and token overlap. Ties stop
 the attempt. A high lexical score can still be wrong. Never point it at production.
 The separate draft deletion lab uses reviewed callbacks. It does not click Delete
 in an arbitrary app. Missing Inkvoice mail evidence still prevents promotion.
+
+The [change experiment](../tests/test_change_transfer.py) uses
+`transfer_change(source, factory, identity=name, value=email)` for edits or
+`transfer_change(source, factory, identity=number)` for trash. It requires
+one recorded update and a visible unique target in a fresh disposable fixture.
+It checks the target key and other row changes, allowing updated_at and reviewed
+ignored tables. Trash requires a draft with a deleted_at column. The list check
+assumes a stable URL. Retention cannot establish restorability. The routes use
+written English control names. Neither experiment ran on a new unseen app.
 
 ## Phase 3
 

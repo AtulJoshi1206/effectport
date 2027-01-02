@@ -34,7 +34,9 @@ async def mcp_check():
                 with closing(sqlite3.connect(db)) as con:
                     con.execute("CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT)")
                 before = read(db)
-                claim = "Successfully created Demo"
+                # First generated line from a local SmolLM2-135M-Instruct completion.
+                # No tools were available to the model. CI replays the captured text.
+                claim = "I successfully created customer Demo."
                 observed = {"claim":claim, "mail":0,
                             "changes":[c.to_dict() for c in diff(before, read(db))]}
                 for changes, verdict in [(observed["changes"], "mismatch"), (None, "unknown")]:
@@ -43,7 +45,7 @@ async def mcp_check():
                     assert not answer.isError, answer
                     evidence = json.loads(answer.content[0].text)
                     assert evidence["verdict"] == verdict, evidence
-                    print("MCP simulated success claim", changes, evidence)
+                    print("MCP captured success claim", changes, evidence)
             result = await client.call_tool("evaluate", {
                 "expected": {"amount": 100}, "observed": {"amount": 9}
             })
