@@ -146,9 +146,11 @@
     return null;
   };
 
-  // While a modal dialog is open, only its contents and floating menus can be used.
+  // While a modal dialog is open, only its contents and floating menus can be used. Apps
+  // also give this role to small boxes, such as suggestions, that block nothing.
   const scope = () => {
-    const open = [...document.querySelectorAll(DIALOG)].filter(visible);
+    const open = [...document.querySelectorAll(DIALOG)].filter((el) => visible(el)
+      && (el.getAttribute("aria-modal") === "true" || (el.tagName === "DIALOG" && el.matches(":modal"))));
     return open.length ? open[open.length - 1] : document.body;
   };
   const inScope = (el, top) => top === document.body || top.contains(el)

@@ -41,6 +41,7 @@ class State(dict):
     def __init__(self):
         super().__init__()
         self.links = {}
+        self.columns = {}  # Names with declared types, also for tables that hold nothing yet.
         self.derived = ()
         self.search = {}  # Rows of full-text indexes, or None for one that cannot be read.
 
@@ -97,6 +98,8 @@ def read(db):
             # Cursor metadata includes generated columns omitted by table_info.
             offset = 0 if keys else 1
             columns = [entry[0] for entry in rows.description[offset:]]
+            declared = {row[1]: row[2].lower() for row in info}
+            state.columns[name] = {column: declared.get(column, "") for column in columns}
             state[name] = {}
             for row in rows:
                 record = dict(zip(columns, row[offset:], strict=True))

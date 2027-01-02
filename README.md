@@ -138,7 +138,7 @@ A known mismatch takes priority over missing evidence. Both appear in the report
 
 ## Scope and safety
 
-Desktop integrations are experimental on every platform. CI uses synthetic windows. The insert runner handles simple forms. A separate [change experiment](https://github.com/AtulJoshi1206/effectport/blob/main/tests/test_change_transfer.py) handles email edits and moving drafts to trash on two synthetic designs. It cannot guarantee restoration. Both runners use written browser code. MCP reads a launch-configured SQLite database before and after one action. Only the CLI accepts supplied observations. An empty change list means an observed no-op. Use `"changes": null` for unavailable change evidence. Treat recordings as sensitive, including database changes and related records.
+Desktop integrations are experimental on every platform. CI uses synthetic windows. The insert runner handles simple forms. It uses written browser code. MCP reads a launch-configured SQLite database before and after one action. Only the CLI accepts supplied observations. An empty change list means an observed no-op. Use `"changes": null` for unavailable change evidence. Treat recordings as sensitive, including database changes and related records.
 
 Snapshots scan and hold all included rows in memory. Use small isolated databases without concurrent writers. Net counts cannot verify amounts, draft status, transient writes, delayed jobs or direct network calls. A match alone cannot establish that a live action is safe.
 

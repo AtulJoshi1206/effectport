@@ -1,6 +1,6 @@
 include demo.py CONTRIBUTING.md
 recursive-include docs *.dot *.png *.md
-recursive-include integration *.py *.sh *.ts *.txt *.md *.json
+recursive-include integration *.jsonl *.py *.sh *.ts *.txt *.md *.json
 include lab.py
 include SECURITY.md CHANGELOG.md
 recursive-include tests *.py
