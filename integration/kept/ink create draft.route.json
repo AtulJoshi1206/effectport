@@ -1,0 +1,78 @@
+{
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "New invoice"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Item",
+   "in": "section \"Items\"",
+   "value": "{invoice_items.description}"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Qty",
+   "in": "section \"Items\"",
+   "value": "{invoice_items.quantity}"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Price",
+   "in": "section \"Items\"",
+   "value": "{invoice_items.unit_price}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Select customer\u2026",
+   "in": "section \"Customer\""
+  },
+  {
+   "do": "click",
+   "role": "option",
+   "name": "{clients.business_name} accounts@tide-studio.example",
+   "in": "dialog \"\"",
+   "shows": [
+    "clients.business_name"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save draft",
+   "in": "section \"New invoice\""
+  }
+ ],
+ "profile": {
+  "tables": {
+   "invoice_items": "invoice_items",
+   "invoices": "invoices",
+   "clients": "customers"
+  },
+  "columns": {
+   "invoice_items.description": "invoice_items.description",
+   "invoice_items.quantity": "invoice_items.quantity",
+   "invoice_items.unit_price": "invoice_items.unit_price",
+   "invoice_items.total": "invoice_items.line_total",
+   "clients.business_name": "customers.name",
+   "invoices.client_business": "customers.name",
+   "invoices.status": "invoices.status",
+   "invoices.subtotal": "invoices.subtotal",
+   "invoices.total": "invoices.total"
+  },
+  "cents": [],
+  "words": {
+   "invoices.status": {}
+  },
+  "log": [
+   "activity_log"
+  ]
+ },
+ "skill": "517750adb1457f657fda79a7a1654c0c61a6c0c1f7167a50be4e3593b1f04df1",
+ "repairs": []
+}

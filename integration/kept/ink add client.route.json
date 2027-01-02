@@ -1,0 +1,50 @@
+{
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Customers"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add customer"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Name",
+   "in": "section \"New customer\"",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Email",
+   "in": "section \"New customer\"",
+   "value": "{clients.email}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save",
+   "in": "section \"New customer\""
+  }
+ ],
+ "profile": {
+  "tables": {
+   "clients": "customers"
+  },
+  "columns": {
+   "clients.business_name": "customers.name",
+   "clients.email": "customers.email"
+  },
+  "cents": [],
+  "words": {},
+  "log": [
+   "activity_log"
+  ]
+ },
+ "skill": "dfdb996db8f409873f387953fe1c022119d2dcac6c374151f1583027efcf6560",
+ "repairs": []
+}

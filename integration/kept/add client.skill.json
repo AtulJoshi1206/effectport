@@ -1,0 +1,69 @@
+{
+ "inputs": {
+  "clients.business_name": {
+   "label": "Business Name",
+   "example": "Northgate Pottery",
+   "use": "set"
+  },
+  "clients.email": {
+   "label": "Email",
+   "example": "hello@northgate.example",
+   "use": "set"
+  }
+ },
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Clients"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "New Client"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Business Name",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Email",
+   "value": "{clients.email}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create Client"
+  }
+ ],
+ "effects": [
+  {
+   "op": "add",
+   "table": "clients",
+   "set": {
+    "clients.business_name": {
+     "input": "clients.business_name"
+    },
+    "clients.email": {
+     "input": "clients.email"
+    }
+   }
+  }
+ ],
+ "mail": 0,
+ "home": {
+  "cents": [],
+  "log": []
+ },
+ "unexplained": [
+  "clients.country",
+  "clients.created_at",
+  "clients.id",
+  "clients.payment_terms_days",
+  "clients.updated_at"
+ ]
+}

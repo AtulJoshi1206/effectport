@@ -1,0 +1,71 @@
+{
+ "inputs": {
+  "clients.business_name": {
+   "label": "Search",
+   "example": "Willow Studio",
+   "use": "find"
+  },
+  "clients.email": {
+   "label": "Email",
+   "example": "billing@willow.example",
+   "use": "set"
+  }
+ },
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Clients"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Search",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "press",
+   "role": "textbox",
+   "name": "Search",
+   "key": "Enter"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Edit {clients.business_name}"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Email",
+   "value": "{clients.email}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save Changes"
+  }
+ ],
+ "effects": [
+  {
+   "op": "update",
+   "table": "clients",
+   "where": {
+    "clients.business_name": {
+     "input": "clients.business_name"
+    }
+   },
+   "set": {
+    "clients.email": {
+     "input": "clients.email"
+    }
+   }
+  }
+ ],
+ "mail": 0,
+ "home": {
+  "cents": [],
+  "log": []
+ },
+ "unexplained": []
+}

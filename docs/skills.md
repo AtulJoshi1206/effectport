@@ -110,11 +110,23 @@ result = verify(skill, inputs, before, read("app.db"), profile, mail=mail())
 
 Any function that takes `(system, prompt)` and returns a `Reply` can replace Claude. Text from the screen and the database goes to the model, so use made-up data.
 
+## Keep a way that worked
+
+```python
+from effectport.route import follow, keep
+
+route = keep(run, inputs, profile, skill, result)   # Refused unless the result was a match.
+follow(screen, route, other_inputs)                 # Done again without a model.
+```
+
+When the app changes, `follow` stops at the first step that no longer fits.
+
 ## Limits
 
 - Frames and closed shadow roots are not read. Dragging, drawing and file uploads are not recorded.
 - Browser confirm boxes are dismissed by default. Disposable test fixtures can opt in with Recorder(page, db, accept_confirmations=True).
 - A value shorter than four letters in a picked row is not used to identify it.
 - SQLite only.
+- A route that picks a record from a long list may depend on where the list shows it. Try it with other values before relying on it, as [keep.py](../integration/keep.py) does.
 - A record in a state that was not demonstrated gives `unknown`. A skill shown on a draft says nothing about a sent invoice.
 - Columns of a new record that the skill does not mention are not checked. The list is in `skill.unexplained`.

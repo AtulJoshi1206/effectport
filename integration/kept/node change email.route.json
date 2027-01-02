@@ -1,0 +1,64 @@
+{
+ "steps": [
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Clients",
+   "in": "section \"Workspace\""
+  },
+  {
+   "do": "fill",
+   "role": "searchbox",
+   "name": "Search by name or email",
+   "value": "{clients.business_name}"
+  },
+  {
+   "do": "press",
+   "role": "searchbox",
+   "name": "Search by name or email",
+   "key": "Enter"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "{clients.business_name}",
+   "shows": [
+    "clients.business_name"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Edit"
+  },
+  {
+   "do": "fill",
+   "role": "textbox",
+   "name": "Email",
+   "in": "dialog \"Edit {clients.business_name}\"",
+   "value": "{clients.email}"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save changes",
+   "in": "dialog \"Edit {clients.business_name}\""
+  }
+ ],
+ "profile": {
+  "tables": {
+   "clients": "clients"
+  },
+  "columns": {
+   "clients.business_name": "clients.name",
+   "clients.email": "clients.email"
+  },
+  "cents": [],
+  "words": {},
+  "log": [
+   "events"
+  ]
+ },
+ "skill": "60e49ddf1bf1f2c5db1d489f24d05a8941385b4f715eadb2b1debe2f94449a3f",
+ "repairs": []
+}
