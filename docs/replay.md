@@ -66,3 +66,27 @@ a temporary non-root container with only loopback networking, no host mounts,
 a read-only root filesystem and writable temporary storage. This covers the
 form replay tests and SQLite mapping trials. Calling the Python SDK directly
 does not start a container. Use only trusted code and synthetic data.
+
+## Infer the mapping automatically
+
+The [cross-framework example](phases.md) uses this SDK path. For the customer
+fixture above the call becomes
+
+```python
+from effectport import transfer_insert, save_route, load_route
+
+def transfer_customer(source, factory):
+    values = {"clients.name": "Second Ltd", "clients.email": "second@example.test"}
+    trial = transfer_insert(source, factory, values, ignore=("audit_log",))
+    if trial.report.verdict == "match":
+        save_route(trial, "customer-route.json")
+    return trial.report
+```
+
+Pass `route=load_route("customer-route.json")` on a future trial to check for
+conflicting controls. Labels are resolved again. A vanished label may be repaired
+when a unique alternative exists. Ambiguity raises StepError. Save a repaired
+route under a new name. Files contain labels, which can be sensitive. Save
+operations refuse to overwrite an existing file. The in-memory mapping cache
+holds up to 128 schema and source-field combinations. Inspect it with
+`effectport.mapping_cache()`. Every attempt reads fresh effects.

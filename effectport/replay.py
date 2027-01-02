@@ -1,4 +1,5 @@
 """Transfer a single-row insert between trusted disposable browser fixtures."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -67,7 +68,6 @@ def verify_insert(recording, table, fields, *, ignore=()):
 def replay_insert(source, factory, values, *, table, columns, aliases=None,
                   ignore=(), route=(), wait=0.5):
     """Run a reviewed demonstration on a fresh local app. See docs/replay.md."""
-    from .record import Recorder
 
     steps = _contract(source, values, ignore)
     if (columns.keys() != values.keys() or len(set(columns.values())) != len(values)
@@ -75,6 +75,38 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
         raise ValueError("Invalid target mapping or observation settings")
     fields = {columns[key]: value for key, value in values.items()}
     used = []
+    with _fixture(factory) as (app, recorder):
+        page = recorder.page
+        for index, step in enumerate(steps):
+            name = step["name"]
+            choices = set((aliases or {}).get(name, ())) | {name}
+            if route:
+                choices.add(route[index])
+            matches = []
+            for label in choices:
+                target = page.get_by_role(step["role"], name=label, exact=True)
+                if target.count() > 1:
+                    raise StepError(f"Ambiguous label at step {index + 1}")
+                if target.is_visible():
+                    matches.append((label, target))
+            if len(matches) != 1:
+                raise StepError(f"Step {index + 1} needs one visible control")
+            label, target = matches[0]
+            used.append(label)
+            if step["do"] == "fill":
+                target.fill(values[step["value"][1:-1]])
+            else:
+                target.click()
+            recorder.screen.settle()
+            if recorder.screen.asked:
+                raise StepError("Unexpected confirmation")
+        result = verify_insert(recorder.stop(wait), table, fields, ignore=ignore)
+    return Trial(result, tuple(used) if result.verdict == "match" else ())
+
+
+@contextmanager
+def _fixture(factory):
+    from .record import Recorder
     with TemporaryDirectory() as root, factory(root) as app:
         url = urlsplit(app.origin)
         if (url.scheme != "http" or url.hostname != "127.0.0.1" or not url.port
@@ -89,28 +121,4 @@ def replay_insert(source, factory, values, *, table, columns, aliases=None,
             recorder = Recorder(page, app.db, mail=getattr(app, "mail", None))
             recorder.screen.open("/")
             recorder.start()
-            for index, step in enumerate(steps):
-                name = step["name"]
-                choices = set((aliases or {}).get(name, ())) | {name}
-                if route:
-                    choices.add(route[index])
-                matches = []
-                for label in choices:
-                    target = page.get_by_role(step["role"], name=label, exact=True)
-                    if target.count() > 1:
-                        raise StepError(f"Ambiguous label at step {index + 1}")
-                    if target.is_visible():
-                        matches.append((label, target))
-                if len(matches) != 1:
-                    raise StepError(f"Step {index + 1} needs one visible control")
-                label, target = matches[0]
-                used.append(label)
-                if step["do"] == "fill":
-                    target.fill(values[step["value"][1:-1]])
-                else:
-                    target.click()
-                recorder.screen.settle()
-                if recorder.screen.asked:
-                    raise StepError("Unexpected confirmation")
-            result = verify_insert(recorder.stop(wait), table, fields, ignore=ignore)
-    return Trial(result, tuple(used) if result.verdict == "match" else ())
+            yield app, recorder

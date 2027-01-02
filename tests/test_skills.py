@@ -52,3 +52,15 @@ class Transfer(unittest.TestCase):
             self.assertEqual(adapt(skill(), db, rank, trial=mark, **args), 2)
             self.assertEqual(json.loads(out.read_text())["units"], "cents")
             self.assertEqual(db.read_bytes(), original)
+
+
+class AssignmentTests(unittest.TestCase):
+    def test_complete_rankings_match_exhaustive_search(self):
+        from effectport.transfer import _assignments
+        from itertools import permutations
+        options = ["abcde", "abcde", "bcdae", "cabde"]
+        rows = list(permutations(options[0], len(options)))
+        def score(row):
+            return sum(order.index(name) for order, name in zip(options, row)), row
+        self.assertEqual(_assignments(options, 9), sorted(rows, key=score)[:9])
+        self.assertEqual(_assignments(["abc", "abc", "abc", "abc"], 1), [])

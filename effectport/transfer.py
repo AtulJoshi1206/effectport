@@ -1,6 +1,6 @@
 """Bounded profile search. Never execute code supplied by a model."""
 from contextlib import closing
-from itertools import product
+from heapq import nsmallest
 import json
 from pathlib import Path
 import sqlite3
@@ -22,7 +22,30 @@ def describe(db):
                 for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
-def propose(skill, schema, rank):
+def _assignments(options, limit):
+    """Lowest total rank among one-to-one mappings, bounded per field subset.
+
+    After a column has been processed it cannot be used again. Partial mappings
+    of the same subset have identical future choices, so only keep the best K.
+    """
+    scores = [{name: i for i, name in enumerate(order)} for order in options]
+    states = {0: [(0, ("",) * len(options))]}
+    for name in sorted(set().union(*scores)):
+        pending = {}
+        for mask, rows in states.items():
+            for index, ranks in enumerate(scores):
+                bit = 1 << index
+                if mask & bit or name not in ranks:
+                    continue
+                bucket = pending.setdefault(mask | bit, [])
+                for cost, row in rows:
+                    bucket.append((cost + ranks[name], row[:index] + (name,) + row[index+1:]))
+        for mask, rows in pending.items():
+            states[mask] = nsmallest(limit, states.get(mask, []) + rows)
+    return [row for _, row in states.get((1 << len(options)) - 1, [])]
+
+
+def propose(skill, schema, rank, *, max_mappings=243):
     """Generate ranked hypotheses for a single-key header and item table."""
     header = rank("invoices", [n for n, cols in schema.items() if len(cols) >= 6])[0]
     item = rank("invoice items", [n for n in schema if n != header])[0]
@@ -35,12 +58,10 @@ def propose(skill, schema, rank):
     for field, prompt in prompts.items():
         ranked = rank(prompt, names)
         exact = [prompt.replace(" ", "_"), field, "total" if field == "amount" else field]
-        options.append(sorted(ranked, key=lambda n: exact.index(n) if n in exact else 3)[:3])
-    combinations = sorted(product(*options), key=lambda row: sum(
-        choices.index(col) for col, choices in zip(row, options)))
-    for row in combinations:
-        if len(set(row)) != len(row):
-            continue
+        if sorted(ranked) != sorted(names):
+            raise ValueError("Ranker must return a permutation of the columns")
+        options.append(sorted(ranked, key=lambda n: exact.index(n) if n in exact else 3))
+    for row in _assignments(options, max_mappings):
         for unit in ("major", "cents"):
             yield dict(key=key, tables={header:"invoice", item:"item"},
                        fields=dict(zip(prompts, row)), units=unit, ignore=[],
@@ -56,7 +77,7 @@ def adapt(skill, db, rank, *, reference, trial, restore, count, output, limit=12
     schema = describe(db)
     with TemporaryDirectory() as work:
         path = Path(work) / "proposal.json"
-        for attempt, candidate in enumerate(propose(skill, schema, rank), 1):
+        for attempt, candidate in enumerate(propose(skill, schema, rank, max_mappings=(limit+1)//2), 1):
             if attempt > limit:
                 break
             candidate["ignore"] = list(ignored)

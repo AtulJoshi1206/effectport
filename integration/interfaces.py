@@ -14,12 +14,18 @@ from playwright.sync_api import sync_playwright
 from effectport import browser
 
 
+contract = {"table":"customers", "fields":{"name":"Demo"}}
+recording = {"changes":[{"table":"customers", "op":"add", "after":{"name":"Demo"}}]}
+
+
 async def mcp_check():
     params = StdioServerParameters(command=shutil.which("effectport-mcp"))
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as client:
             await client.initialize()
-            assert [x.name for x in (await client.list_tools()).tools] == ["evaluate"]
+            assert {x.name for x in (await client.list_tools()).tools} == {"evaluate", "check_insert"}
+            trial = await client.call_tool("check_insert", {"expected":contract, "observed":recording})
+            assert not trial.isError and "unknown" in str(trial.content)
             result = await client.call_tool("evaluate", {
                 "expected": {"amount": 100}, "observed": {"amount": 9}
             })
@@ -28,6 +34,10 @@ async def mcp_check():
 
 with TemporaryDirectory() as folder:
     data = Path(folder) / "data.json"
+    observed = Path(folder) / "observed.json"
+    data.write_text(json.dumps(contract))
+    observed.write_text(json.dumps(dict(recording, mail=0)))
+    assert json.loads(subprocess.check_output(["effectport", "--insert", data, observed]))["verdict"] == "match"
     data.write_text('{"invoice": 1}')
     assert json.loads(subprocess.check_output(["effectport", data, data]))["verdict"] == "match"
 

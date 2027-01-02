@@ -36,6 +36,8 @@ The bundled [profiles](https://github.com/AtulJoshi1206/effectport/tree/main/eff
 
 ## Learn a task from a demonstration (experimental)
 
+[Try the Flask-Admin to Django Admin demo](https://github.com/AtulJoshi1206/effectport/blob/main/docs/phases.md). EffectPort learns a Team form, finds the Group form and verifies the new group through Django’s ORM. The guide lists the scope and tests for steps 7–20.
+
 Do a task once in an app with made-up data. EffectPort names each step from the screen, records what changed in the database, and turns the values you used into inputs. Recording another task gives another skill. The same task with other values gives the same one. See [Skills](https://github.com/AtulJoshi1206/effectport/blob/main/docs/skills.md).
 
 [Replay a recorded form](https://github.com/AtulJoshi1206/effectport/blob/main/docs/replay.md) in a second disposable app. The example checks new values, duplicate writes and missing mail evidence. It requires reviewed field and label mappings.
