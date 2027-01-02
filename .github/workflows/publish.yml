@@ -1,0 +1,44 @@
+name: Publish verified package
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact Python package version to publish from main
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pypi-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'AtulJoshi1206/effectport'
+    uses: ./.github/workflows/tests.yml
+  publish:
+    runs-on: ubuntu-24.04
+    needs: verify
+    environment: pypi
+    timeout-minutes: 8
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: distributions
+          path: dist
+      - name: Match both verified artifacts to the requested version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, re
+          version = os.environ["VERSION"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+((a|b|rc)\d+)?", version):
+              raise SystemExit("Invalid version")
+          prefix = "effectport-" + version
+          expected = {prefix + ".tar.gz", prefix + "-py3-none-any.whl"}
+          if {p.name for p in pathlib.Path("dist").iterdir()} != expected:
+              raise SystemExit("Unexpected artifacts or version")
+          PY
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
