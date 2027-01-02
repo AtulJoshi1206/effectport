@@ -103,12 +103,12 @@ class LearnTests(unittest.TestCase):
 class RecorderTests(unittest.TestCase):
     """Real clicks and keys in a real browser, on a made-up app with 300 clients."""
 
-    def record(self, act, **options):
+    def record(self, act, *, accept=False, **options):
         from effectport.record import Recorder
         from effectport.screen import browser
         from toy import Server
         with TemporaryDirectory() as folder, Server(folder, **options) as app, browser(app.origin) as page:
-            recorder = Recorder(page, app.db)
+            recorder = Recorder(page, app.db, accept_confirmations=accept)
             recorder.screen.open("/")
             recorder.start()
             act(page)
@@ -157,7 +157,10 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(other.steps[1]["name"], "{invoices.number}")
 
     def test_confirm_box_is_part_of_the_step(self):
-        recording = self.record(self.delete("INV-0600"), confirm=True)
+        dismissed = self.record(self.delete("INV-0600"), confirm=True)
+        self.assertFalse(dismissed.steps[-1].get("accept"))
+        self.assertFalse(dismissed.changes)
+        recording = self.record(self.delete("INV-0600"), confirm=True, accept=True)
         self.assertEqual(recording.steps[-1]["name"], "Delete")
         self.assertTrue(recording.steps[-1]["accept"])
         self.assertIn(("update", "invoices"), [(c["op"], c["table"]) for c in recording.changes])

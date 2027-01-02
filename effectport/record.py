@@ -64,13 +64,13 @@ def variety(state, tables, most=8):
 class Recorder:
     """Listen for real clicks, typing and keys on a page. Nobody supplies a label."""
 
-    def __init__(self, page, db, *, mail=None):
+    def __init__(self, page, db, *, mail=None, accept_confirmations=False):
         self.page, self.db, self.mail, self.steps = page, db, mail, []
         self.screen = Screen(page)
-        # A browser confirm box cannot be shown while the page is being recorded.
-        # It is answered yes, and the step that raised it says so.
-        self.screen.accept = True
-        page.on("dialog", lambda dialog: self.steps and self.steps[-1].update(accept=True))
+        self.screen.accept = accept_confirmations
+        if accept_confirmations:
+            page.on("dialog", lambda dialog: dialog.type == "confirm" and self.steps
+                    and self.steps[-1].update(accept=True))
         page.expose_binding("__effectportStep", lambda source, step: self._add(step))
 
     def _add(self, step):
@@ -102,10 +102,12 @@ class Recorder:
             state, row = (after, change.after) if change.op == "add" else (self.before, change.before)
             if row is not None:
                 related += neighbours(state, change.table, change.key, row)
+        sent = self.mail() if self.mail else None
+        measured = type(sent) is int and type(self.sent) is int and sent >= self.sent >= 0
         return Recording(
             steps=list(self.steps), changes=[change.to_dict() for change in changes], related=related,
             variety=variety(self.before, sorted({change.table for change in changes})),
-            mail=self.mail() - self.sent if self.mail and self.sent is not None else None,
+            mail=sent - self.sent if measured else None,
             started=self.started.isoformat(), ended=datetime.now(timezone.utc).isoformat())
 
 

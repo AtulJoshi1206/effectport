@@ -4,6 +4,7 @@ Frames and closed shadow roots are not read.
 """
 from contextlib import contextmanager
 from pathlib import Path
+from shutil import which
 from time import monotonic
 
 SCRIPT = Path(__file__).with_name("screen.js").read_text(encoding="utf-8")
@@ -21,8 +22,8 @@ class Screen:
         self.asked = ""
         self.pending = set()
         page.on("request", self._started)
-        page.on("requestfinished", self.pending.discard)
-        page.on("requestfailed", self.pending.discard)
+        page.on("requestfinished", lambda request: self.pending.discard(request))
+        page.on("requestfailed", lambda request: self.pending.discard(request))
         page.add_init_script(SCRIPT)
         page.on("dialog", self._dialog)
         self._call("() => 0")
@@ -36,7 +37,7 @@ class Screen:
         # A browser confirm box blocks the page, so it has to be answered at once.
         # It is refused unless the step said otherwise, and its text is kept.
         self.asked = dialog.message
-        dialog.accept() if self.accept or dialog.type == "alert" else dialog.dismiss()
+        dialog.accept() if (self.accept and dialog.type == "confirm") or dialog.type == "alert" else dialog.dismiss()
 
     def _call(self, script, argument=None):
         """Evaluate after making sure the reader is present in this document."""
@@ -133,7 +134,10 @@ def browser(origin, *, headless=True, channel="chrome", storage=None):
     with sync_playwright() as play:
         # Everything but the app goes to a proxy on a closed port, including
         # requests Playwright cannot intercept such as those from workers.
-        engine = play.chromium.launch(
+        executable = None
+        if channel == "chrome" and not which("google-chrome") and which("chromium"):
+            executable, channel = which("chromium"), None
+        engine = play.chromium.launch(executable_path=executable,
             channel=channel, headless=headless,
             proxy={"server": "http://127.0.0.1:9", "bypass": f"<-loopback>,{host}"},
             args=["--disable-background-networking", "--disable-sync", "--no-first-run",
