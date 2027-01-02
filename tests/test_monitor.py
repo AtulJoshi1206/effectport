@@ -216,3 +216,18 @@ class MailTests(unittest.TestCase):
                 Monitor(self.db, {**self.goal, **extra})
         with Mailbox() as mail, self.assertRaises(ValueError):
             Monitor(self.db, {**self.goal, "mail": "unmonitored"}, mail)
+
+
+class ClockTests(unittest.TestCase):
+    """Only a column that is purely an edit time may move without being reported."""
+
+    def test_names(self):
+        from effectport.times import clock
+        old, new = "2026-01-01 00:00:00", "2026-01-02 00:00:00"
+        for name in ("updated_at", "updatedAt", "last_updated", "modified", "modified_on", "date_modified",
+                     "last_modified_date", "edited_at", "lastEditedAt", "changed_at", "update_time"):
+            self.assertTrue(clock(old, new, name) and clock(None, new, name), name)
+            self.assertFalse(clock(new, old, name), name)
+        for name in ("last_reminder_sent_at", "credited_at", "exchanged_at", "last_paid_at", "last_login", "deleted_at",
+                     "sent_at", "due_date", "status_changed_at", "price_updated_at", "last_name", "updated_by", "at"):
+            self.assertFalse(clock(old, new, name) or clock(None, new, name), name)
