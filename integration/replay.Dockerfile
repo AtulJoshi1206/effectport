@@ -1,5 +1,5 @@
 FROM python:3.12-slim-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation \
+RUN apt-get update && apt-get install -y --no-install-recommends chromium libatomic1 fonts-liberation \
     && python -m pip install --no-cache-dir playwright==1.66.1
 WORKDIR /src
 COPY effectport/ effectport/
