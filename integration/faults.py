@@ -6,7 +6,6 @@ Saved routes do the tasks, so no model is needed and the result is the same ever
 Each app holds 60 clients and 90 invoices. The faults are ones an app or an AI can really
 cause: some through the app itself, and some written straight to its database.
 """
-import json
 import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor
