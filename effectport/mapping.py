@@ -12,8 +12,17 @@ from .claude import answer
 from .private import Guard
 from .verify import Profile, places
 
-# A table like these can hold an effect someone would want to know about, so no model may set it aside.
+# Only a table named as a log may be set aside, whatever a model says, and never one that could
+# hold an effect someone would want to know about.
+LOG = {"log", "logs", "event", "events", "audit", "audits", "history", "histories", "activity", "activities", "trail"}
 NEVER_LOG = re.compile(r"mail|messag|outbox|queue|job|notif|webhook|pay|transact|refund|charge|order|send|sent", re.I)
+
+
+def is_log(table):
+    """Whether a table's name says that it only keeps a history."""
+    words = re.sub(r"([a-z])([A-Z])", r"\1_\2", table).lower().split("_")
+    return bool(LOG.intersection(words)) and not NEVER_LOG.search(table)
+
 
 SYSTEM = """You match the fields of one business app to the database of another.
 Reply with one JSON object and nothing else:
@@ -81,8 +90,7 @@ def _checked(skill, state, data):
                  for name in names if name in effect.get("set", {})}
         if len(given) > 1:
             raise ValueError(f"{' and '.join(names)} cannot both be {place}")
-    log = [table for table in data.get("log") or [] if table in state
-           and table not in found.values() and not NEVER_LOG.search(table)]
+    log = [table for table in data.get("log") or [] if table in state and table not in found.values() and is_log(table)]
     words = {name: {str(k): str(v) for k, v in pairs.items() if v is not None} for name, pairs in (data.get("words") or {}).items()
              if name in columns and isinstance(pairs, dict)}
     return Profile({k: v for k, v in found.items() if v}, {k: v for k, v in columns.items() if v},
@@ -121,6 +129,5 @@ def by_name(skill, state):
             values = [row[column] for row in state[table].values() if row[column] not in (None, 0)]
             if values and all(type(value) is int for value in values) and all(value % 100 == 0 for value in values):
                 cents.append(name)
-    log = [table for table in state if re.search(r"(^|_)(log|logs|events|audit|history|activity)$", table, re.I)
-           and not NEVER_LOG.search(table) and table not in found.values()]
+    log = [table for table in state if is_log(table) and table not in found.values()]
     return Profile({k: v for k, v in found.items() if v}, {k: v for k, v in columns.items() if v}, cents, {}, log)

@@ -124,6 +124,9 @@ class _Run:
             held = self.held(self.before, table, change.key, change.before, name)
             wanted = self.word(name, rule["is"])
             self.expected[label] = wanted
+            if self.translated(wanted, rule["is"]):
+                self.doubt(label, wanted, rule["is"])
+                continue
             self.observed[label] = wanted if held and held[0] == wanted else None
             if held and held[0] != wanted:
                 self.notes[label] = f"the record was {held[0]!r}, and only {wanted!r} was demonstrated"
@@ -132,6 +135,15 @@ class _Run:
         for name in effect.get("also", ()):
             self.expected[name], self.observed[name] = True, None
             self.notes[name] = "this changed in the demonstration, and nothing explains its value"
+
+    @staticmethod
+    def translated(wanted, value):
+        return str(wanted).casefold() != str(value).casefold()
+
+    def doubt(self, label, wanted, value):
+        """A model's translation of a state cannot be proof. "draft" read as "sent" would pass anything."""
+        self.observed[label] = None
+        self.notes[label] = f"this app is thought to say {wanted!r} for {value!r}, which nothing confirms"
 
     def word(self, name, value):
         return self.profile.words.get(name, {}).get(value, value)
@@ -161,6 +173,8 @@ class _Run:
             wanted = self.word(name, detail)
             self.expected[name] = wanted
             self.observed[name] = plain(value) if held and value is not None else None
+            if self.translated(wanted, detail) and self.observed[name] == wanted:
+                self.doubt(name, wanted, detail)
         elif kind in ("marked", "cleared"):
             old = None
             if held and change.before is not None:
