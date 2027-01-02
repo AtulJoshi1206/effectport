@@ -46,6 +46,10 @@ TASKS = {
 PERMANENT = {("node", "delete draft")}
 
 
+class NotStarted(Exception):
+    """The app or the browser did not come up, so the task was never tried."""
+
+
 class Trial:
     def __init__(self, root, work, model):
         self.root, self.work, self.model = root, Path(work), model
