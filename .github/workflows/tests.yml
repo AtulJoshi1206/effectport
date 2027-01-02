@@ -55,6 +55,9 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install '.[mcp,browser]'
       - run: CHROMIUM=$(which google-chrome) python integration/interfaces.py
+      - run: python -m pip install -r integration/transfer-requirements.txt
+      - run: python integration/providers.py
+      - run: python integration/admin_transfer.py
   desktop:
     strategy:
       fail-fast: false
