@@ -56,3 +56,13 @@ Only directly stored text fields are supported. The check covers the mapped colu
 one insertion, other tracked row changes outside the ignore list and the mail delta
 during the wait window. Unmapped columns, virtual tables, later jobs and other channels
 remain outside the verdict. A mismatch can be detected after the write has occurred.
+
+## Run the trials with the network disabled
+
+From a checkout with Git and Docker installed, run `bash integration/offline.sh`.
+The build downloads Chromium and Playwright and copies source from the current
+Git commit. Local uncommitted edits are excluded. The trials then run inside
+a temporary non-root container with only loopback networking, no host mounts,
+a read-only root filesystem and writable temporary storage. This covers the
+form replay tests and SQLite mapping trials. Calling the Python SDK directly
+does not start a container. Use only trusted code and synthetic data.

@@ -74,3 +74,11 @@ jobs:
         run: xvfb-run -a python integration/desktop.py
       - if: runner.os != 'Linux'
         run: python integration/desktop.py
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash integration/offline.sh
