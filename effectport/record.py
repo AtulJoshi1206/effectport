@@ -177,7 +177,7 @@ def main(arguments=None):
             while waiting.is_alive():
                 page.wait_for_timeout(100)
                 # The newest step may still be replaced, while a word is being typed.
-                told = _tell(recorder.steps[:-1], told)
+                told = _tell(recorder.steps[:-1], told, recorder.hidden)
             recording = recorder.stop()
             told = _tell(recording.steps, told)
             if recording.steps and recording.changes:
@@ -193,9 +193,11 @@ def main(arguments=None):
     return 0
 
 
-def _tell(steps, told):
+def _tell(steps, told, hidden=()):
     """Show each step once, so that a person can see the recording is working."""
-    for number, step in enumerate(steps[told:], told + 1):
+    guard = Guard(hidden)
+    for number, raw in enumerate(steps[told:], told + 1):
+        step = guard.step(raw)
         value = "(hidden)" if step.get("secret") else step.get("value", "")
         print(f"  {number}. {step['do']} \"{step.get('name', '')[:60]}\" {value}".rstrip(), flush=True)
     return max(told, len(steps))
